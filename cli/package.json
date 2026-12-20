@@ -1,0 +1,37 @@
+{
+  "name": "scratchspace-cli",
+  "version": "0.3.0",
+  "description": "Terminal and agent client for ScratchSpace: mirror a Jira project, test changes in isolation and deploy only what passed.",
+  "keywords": [
+    "jira",
+    "atlassian",
+    "forge",
+    "mcp",
+    "rovo",
+    "sandbox",
+    "workflow",
+    "cli"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "scratch": "dist/scratch.mjs",
+    "scratchspace": "dist/scratch.mjs"
+  },
+  "files": [
+    "dist/"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "mcp-remote": "~0.18.3"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "node build.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

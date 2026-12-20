@@ -1,0 +1,107 @@
+# scratchspace-cli
+
+Test Jira configuration changes in a disposable copy before they reach the
+live project, from your terminal or a coding agent.
+
+`scratch` is the command-line client for **ScratchSpace**, a Forge app for
+Jira Cloud. It mirrors a company-managed project into a temporary `SX…`
+project with its own workflows, screens, work types and permissions, runs
+checks on copied work items, compares the copy with the live source and
+deploys only what you approve. The copy expires by itself.
+
+```console
+$ scratch quick PLAT-12 --yes
+  Reading project settings…
+  Creating the isolated project…
+  Copying work items…
+✓ review-plat-12  SXAB12CD  mirror of PLAT  ready  expires in 2h
+
+$ scratch change SXAB12CD on --yes && scratch test SXAB12CD --yes
+✓ review-plat-12  SXAB12CD  mirror of PLAT  ready  expires in 2h
+  Code Review on · checks passed
+
+$ scratch deploy SXAB12CD --only=workflows
+Deployment preview  SXAB12CD → PLAT
+  • workflows          Replace project scheme
+Next  scratch deploy SXAB12CD --only=workflows --plan=4f1c… --yes
+```
+
+## Requirements
+
+- Node.js 22 or later.
+- ScratchSpace installed on your Jira Cloud site.
+- A site admin has exposed the app's tools: **admin.atlassian.com → Apps →
+  Sites → your site → Connected apps → ScratchSpace → Details → Tools →
+  Expose tools to MCP-compatible apps**.
+- You have opened **Jira → Apps → ScratchSpace** once and allowed access.
+
+## Install and sign in
+
+```sh
+npm install -g scratchspace-cli
+scratch login       # opens the Atlassian consent page in your browser
+scratch doctor      # checks Node, sign-in, exposed tools and Jira access
+```
+
+Or without installing: `npx -y scratchspace-cli doctor`.
+
+The CLI signs in with Atlassian OAuth through
+[mcp-remote](https://www.npmjs.com/package/mcp-remote). It never asks for a
+password or an API token. The session is stored in `~/.config/scratchspace`
+(`%APPDATA%\scratchspace` on Windows). `scratch logout` deletes it. To revoke
+the consent itself, remove ScratchSpace under Connected apps in your
+Atlassian account settings.
+
+Every call runs with your own Jira permissions. Repository commits use the
+connection a Jira admin set up in the app; the CLI never sees that token.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `login`, `logout`, `whoami`, `doctor` | Sign in, sign out, show your role and limits, diagnose the setup |
+| `list` | Scratch spaces you can see |
+| `quick <work-item> --yes` | Mirror the work item's project and copy that item for two hours |
+| `plan <recipe.yml>`, `create <recipe.yml> --yes` | Preview and create a space from YAML |
+| `report <key> [--details]` | Checks, work items and, with `--details`, issue text and resources |
+| `change <key> on\|off --yes`, `test <key> --yes` | Toggle the Code Review step in the copy and walk the copied item through it |
+| `workflow <key> [--proposed]`, `apply <key> <file> --yes` | Export or apply workflow YAML |
+| `compare <key> [changeKey]` | What differs from the live source, with a unified diff per change |
+| `save <key> --yes` | Save in ScratchSpace and commit to the connected Bitbucket or GitHub repository |
+| `deploy <key> [--only=…]` | Preview a deployment to the recorded source, then confirm with `--plan=<id> --yes` |
+| `watch`, `scan`, `inspect`, `move`, `resume`, `extend`, `destroy` | Everything else in the app's lifecycle |
+| `completion bash\|zsh\|fish` | Shell completion script |
+| `skill` | The agent skill file for Claude Code and other coding agents |
+
+`scratch help <command>` shows a command's options and examples, like
+`forge help deploy`. Every change needs `--yes`. Deployments
+need the exact plan ID from a preview, and permission changes need a separate
+`--include-permissions`.
+
+## Output for people and for agents
+
+In a terminal, `scratch` prints tables, progress and the next command to run.
+When stdout is not a terminal, or with `--json`, it prints the JSON the app
+returns, and errors as `{"error": "...", "hint": "..."}` on stderr. Exit codes:
+`0` success, `1` error, `2` a deployment in which Jira refused individual
+feature changes.
+
+For coding agents, save the skill where your agent reads skills, for example:
+
+```sh
+mkdir -p .claude/skills/scratchspace && scratch skill > .claude/skills/scratchspace/SKILL.md
+```
+
+## Configuration
+
+| Variable | Purpose |
+| --- | --- |
+| `SCRATCHSPACE_ENVIRONMENT` | `development`, `staging` or `production` when a site exposes several |
+| `SCRATCHSPACE_CONFIG_DIR` | Where the sign-in is stored |
+| `SCRATCHSPACE_APP_ID` | Use another registration of the ScratchSpace app |
+| `NO_COLOR` | Disable colour |
+| `SCRATCHSPACE_DEBUG` | Print the sign-in bridge's log to stderr |
+
+## License
+
+MIT

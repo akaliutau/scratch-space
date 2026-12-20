@@ -1,0 +1,14 @@
+version: 1
+name: release-check
+ttl: 1d
+seed:
+  items:
+    - summary: Review the migration plan
+      description: Check the order of operations before starting the release.
+    - summary: Verify the rollback procedure
+      description: Make sure the previous build is still available.
+    - summary: Run the checkout smoke test
+checks:
+  - name: No premature closures
+    jql: statusCategory = Done
+    expect: 0
