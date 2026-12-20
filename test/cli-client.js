@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import YAML from 'yaml';
 import { toolClient } from '../cli/tools.mjs';
-import { command } from '../cli/scratch.mjs';
+import { command } from '../cli/scratchspace.mjs';
 import { actions } from '../src/actions.js';
 
 // Substitute only the MCP transport. No HTTP listener or second CLI registry.

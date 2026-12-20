@@ -1,29 +1,29 @@
-# scratchspace-cli
+# scratchspace
 
 Test Jira configuration changes in a disposable copy before they reach the
 live project, from your terminal or a coding agent.
 
-`scratch` is the command-line client for **ScratchSpace**, a Forge app for
+`scratchspace` is the command-line client for **ScratchSpace**, a Forge app for
 Jira Cloud. It mirrors a company-managed project into a temporary `SX…`
 project with its own workflows, screens, work types and permissions, runs
 checks on copied work items, compares the copy with the live source and
 deploys only what you approve. The copy expires by itself.
 
 ```console
-$ scratch quick PLAT-12 --yes
+$ scratchspace quick PLAT-12 --yes
   Reading project settings…
   Creating the isolated project…
   Copying work items…
 ✓ review-plat-12  SXAB12CD  mirror of PLAT  ready  expires in 2h
 
-$ scratch change SXAB12CD on --yes && scratch test SXAB12CD --yes
+$ scratchspace change SXAB12CD on --yes && scratchspace test SXAB12CD --yes
 ✓ review-plat-12  SXAB12CD  mirror of PLAT  ready  expires in 2h
   Code Review on · checks passed
 
-$ scratch deploy SXAB12CD --only=workflows
+$ scratchspace deploy SXAB12CD --only=workflows
 Deployment preview  SXAB12CD → PLAT
   • workflows          Replace project scheme
-Next  scratch deploy SXAB12CD --only=workflows --plan=4f1c… --yes
+Next  scratchspace deploy SXAB12CD --only=workflows --plan=4f1c… --yes
 ```
 
 ## Requirements
@@ -38,22 +38,23 @@ Next  scratch deploy SXAB12CD --only=workflows --plan=4f1c… --yes
 ## Install and sign in
 
 ```sh
-npm install -g scratchspace-cli
-scratch login       # opens the Atlassian consent page in your browser
-scratch doctor      # checks Node, sign-in, exposed tools and Jira access
+npm install -g scratchspace
+scratchspace login       # opens the Atlassian consent page in your browser
+scratchspace doctor      # checks Node, sign-in, exposed tools and Jira access
 ```
 
-Or without installing: `npx -y scratchspace-cli doctor`.
+Or without installing: `npx -y scratchspace doctor`.
 
 The CLI signs in with Atlassian OAuth through
 [mcp-remote](https://www.npmjs.com/package/mcp-remote). It never asks for a
 password or an API token. The session is stored in `~/.config/scratchspace`
-(`%APPDATA%\scratchspace` on Windows). `scratch logout` deletes it. To revoke
+(`%APPDATA%\scratchspace` on Windows). `scratchspace logout` deletes it. To revoke
 the consent itself, remove ScratchSpace under Connected apps in your
 Atlassian account settings.
 
 Every call runs with your own Jira permissions. Repository commits use the
-connection a Jira admin set up in the app; the CLI never sees that token.
+site connection a Jira admin set up in the app. Save selects a branch for
+each mirror using its project or work item key. The token stays in Forge.
 
 ## Commands
 
@@ -73,14 +74,14 @@ connection a Jira admin set up in the app; the CLI never sees that token.
 | `completion bash\|zsh\|fish` | Shell completion script |
 | `skill` | The agent skill file for Claude Code and other coding agents |
 
-`scratch help <command>` shows a command's options and examples, like
-`forge help deploy`. Every change needs `--yes`. Deployments
+`scratchspace help <command>` shows a command's options and examples, like
+`scratchspace help deploy`. Every change needs `--yes`. Deployments
 need the exact plan ID from a preview, and permission changes need a separate
 `--include-permissions`.
 
 ## Output for people and for agents
 
-In a terminal, `scratch` prints tables, progress and the next command to run.
+In a terminal, `scratchspace` prints tables, progress and the next command to run.
 When stdout is not a terminal, or with `--json`, it prints the JSON the app
 returns, and errors as `{"error": "...", "hint": "..."}` on stderr. Exit codes:
 `0` success, `1` error, `2` a deployment in which Jira refused individual
@@ -89,7 +90,7 @@ feature changes.
 For coding agents, save the skill where your agent reads skills, for example:
 
 ```sh
-mkdir -p .claude/skills/scratchspace && scratch skill > .claude/skills/scratchspace/SKILL.md
+mkdir -p .claude/skills/scratchspace && scratchspace skill > .claude/skills/scratchspace/SKILL.md
 ```
 
 ## Configuration

@@ -1,12 +1,12 @@
 import { requireThat } from './definition.js';
-import { repositoryName, scratchBranch } from './repository.js';
+import { bitbucketPathHint, repositoryName, scratchBranch } from './repository.js';
 
 const segments = value => value.split('/').map(encodeURIComponent).join('/');
 
 // Same contract as the GitHub client. The transport is already authenticated,
 // so a repository access token never reaches this module's callers.
 export async function bitbucket({ repo, repoId }, send) {
-  requireThat(typeof repo === 'string' && repositoryName.test(repo), 'Enter a Bitbucket workspace/repository.');
+  requireThat(typeof repo === 'string' && repositoryName.test(repo), bitbucketPathHint);
   const base = '/2.0/repositories/' + repo;
   let scopes, credential;
   async function call(suffix, { form, json, optional } = {}) {
@@ -19,7 +19,10 @@ export async function bitbucket({ repo, repoId }, send) {
     });
     scopes = res.headers?.get?.('x-oauth-scopes') ?? scopes;
     credential = res.headers?.get?.('x-credential-type') ?? credential;
-    if (optional && res.status === 404) return null;
+    if (optional && res.status === 404) {
+      await res.text(); // release the connection for the next file
+      return null;
+    }
     if (!res.ok) {
       const detail = await res.json().catch(() => ({}));
       throw Object.assign(Error('Bitbucket ' + res.status + ' ' +

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, CircleCheck, FileUp, Plus, Save, X } from 'lucide-react';
 import { parseDefinition, printDefinition, DEMO } from '../src/definition';
+import { stepLabel } from '../src/setup';
 import { call } from './api';
 import { Action, FileActions, Modal, Notice } from './common';
 import { finish } from './Review';
@@ -10,6 +11,18 @@ const ticket = () => ({ ...query(), jql: 'key = ', limit: 1 });
 const oneKey = seed => seed?.limit === 1 && /^key = [A-Z0-9-]*$/.test(seed.jql) &&
   seed.asOf === 'current' && !seed.withhold?.length;
 const fixture = () => ({ items: [{ summary: 'Check the release notes' }] });
+
+// Advance only on a server checkpoint. Settings and resources can each take
+// several batches, so leave room for the next batch until the stage changes.
+const stages = { snapshot: 12, configure: 22, project: 54, verify: 64, resources: 74, seed: 94 };
+function setupProgress(previous, row) {
+  let percent = stages[row.step] ?? 96;
+  if (previous?.step === row.step) {
+    const end = row.step === 'configure' ? stages.project : stages.seed;
+    percent = previous.percent + (end - previous.percent) / 4;
+  }
+  return { step: row.step, label: stepLabel(row), percent };
+}
 
 function Form({ def, setDef, projects, projectError, sample }) {
   const { seed, checks = [] } = def;
@@ -123,7 +136,7 @@ function Form({ def, setDef, projects, projectError, sample }) {
   </div>;
 }
 
-export function Editor({ initial, model, cancel, open, saved, sample }) {
+export function Editor({ initial, model, repositoryVersion, cancel, open, saved, sample }) {
   const [def, setDef] = useState(() => ({
     ...parseDefinition(initial.definition),
     ...(initial.kind === 'mirror' && { mirror: '' }),
@@ -135,11 +148,12 @@ export function Editor({ initial, model, cancel, open, saved, sample }) {
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
+  const [progress, setProgress] = useState(null);
   const [confirm, ask] = useState(false);
   const upload = useRef();
   const definition = yamlMode ? text : printDefinition(def);
   const mirror = def.mirror !== undefined;
-  const current = preview?.definition === definition ? preview : null;
+  const current = preview?.definition === definition && preview.repositoryVersion === repositoryVersion ? preview : null;
   const plan = current?.plan;
   const displayed = plan || preview?.plan;
   const [savedText,showSaved] = useState(null);
@@ -164,31 +178,39 @@ export function Editor({ initial, model, cancel, open, saved, sample }) {
     if (invalid) return;
     let active = true;
     const timer = setTimeout(() => {
-      call('plan', { definition }).then(plan => active && setPreview({ definition, plan }))
-        .catch(e => active && setPreview({ definition, error: e.message }));
+      call('plan', { definition }).then(plan => active && setPreview({ definition, repositoryVersion, plan }))
+        .catch(e => active && setPreview({ definition, repositoryVersion, error: e.message }));
     }, 380);
     return () => { active = false; clearTimeout(timer); };
-  }, [definition, invalid]);
+  }, [definition, invalid, repositoryVersion]);
 
   async function apply() {
     setBusy('apply');
+    setError('');
+    const label = { open: 'Opening space', update: 'Applying changes', resume: 'Resuming setup' }[plan.action];
+    setProgress({ label: label || (parsed.mirror ? 'Preparing the mirror' : 'Creating the Kanban project'),
+      percent: parsed.mirror ? 6 : null });
     try {
       const input = { definition, planId: plan.planId };
       let space = await call('apply', input);
       if (space.managed) {
-        try { space = await finish(space); }
+        try { space = await finish(space, row => setProgress(previous => setupProgress(previous, row))); }
         catch (e) {
           // Apply already created the record. Continue from its detail page.
           open({...space, setupError:e.message});
           return;
         }
-      } else if (space.status === 'pending') space = await call('apply', input);
+      } else if (space.status === 'pending') {
+        setProgress({ label: 'Adding work items', percent: 75 });
+        space = await call('apply', input);
+      }
       open(space);
     } catch (e) {
+      setProgress(null);
       setError(e.message);
-      try { setPreview({ definition, plan: await call('plan', { definition }) }); }
-      catch (e) { setPreview({ definition, error: e.message }); }
-    } finally { setBusy(''); }
+      try { setPreview({ definition, repositoryVersion, plan: await call('plan', { definition }) }); }
+      catch (e) { setPreview({ definition, repositoryVersion, error: e.message }); }
+    } finally { setProgress(null); setBusy(''); }
   }
 
   async function save() {
@@ -258,6 +280,11 @@ export function Editor({ initial, model, cancel, open, saved, sample }) {
             {action}
           </Action>
           <Action className="plain" locked={!!busy} onClick={cancel}>Cancel</Action>
+        </div>
+        <div className="plan-status" role="status" aria-atomic="true" title={progress?.label}>
+          {progress && <span aria-hidden="true" className={progress.percent === null ? 'indeterminate' : undefined}
+            style={progress.percent !== null ? { width: progress.percent + '%' } : undefined}/>}
+          {progress?.label}
         </div>
       </aside>
     </div>

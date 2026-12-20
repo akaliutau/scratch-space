@@ -78,7 +78,6 @@ export function mirrors({ jira, store, persist, now = Date.now }) {
           'Jira changed the copied ' + part + '. Setup stopped before seeding.');
         s.lastCopy = actual;
         s.owned = Object.values(job.workflows || {});
-        s.clone.progress = 'Copying project resources';
         s.step = 'resources';
         break;
       }

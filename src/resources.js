@@ -162,9 +162,11 @@ export function resourceChanges(kind, links, source, copy) {
   return {changes,skipped};
 }
 
+const selected = s => resources.filter(k => watching(s.def,s.source.type).includes(k));
+export const nextResource = s => selected(s).find(k => !s.prepared?.includes(k));
+
 // The catalog holds identity pairs and hashes. Designs live only in Jira.
 export function catalog(client,persist) {
-  const selected = s => resources.filter(k => watching(s.def,s.source.type).includes(k));
   const links = (s,k) => (s.links ||= {})[k] ||= [];
   // On older mirrors, opt-in begins tracking from the current state. Do not
   // deploy differences due to Jira's project defaults as if the user made them.
@@ -246,9 +248,8 @@ export function catalog(client,persist) {
   }
 
   async function prepare(s) {
-    const kind = selected(s).find(k => !s.prepared?.includes(k));
+    const kind = nextResource(s);
     if (!kind || !client) return true;
-    s.clone.progress = 'Copying ' + kind;
     let source,copy;
     try {
       [source,copy] = await Promise.all([client.list(s.source,kind),client.list(s.copy,kind)]);

@@ -7,6 +7,7 @@ import { developmentSite } from './site.js';
 import { memory } from './store.js';
 import { github } from '../src/github.js';
 import { bitbucket, bearer } from '../src/bitbucket.js';
+import { repositoryPath } from '../src/repository.js';
 import { gitSync } from '../src/sync.js';
 import { spaces } from '../src/spaces.js';
 import { sampleTypes } from '../src/workflow.js';
@@ -20,18 +21,18 @@ const store = memory();
 const source = { key: 'DM' + randomUUID().slice(0,7).toUpperCase(), owner: user.id, name: 'Deployment test',
   marker: '[scratchspace:' + randomUUID() + ']' };
 const provider = e.TEST_BITBUCKET === 'yes' ? 'bitbucket' : 'github';
-const token = provider === 'bitbucket' ? e.SCRATCHSPACE_BITBUCKET_TOKEN :
+const token = provider === 'bitbucket' ? (e.SCRATCHSPACE_BITBUCKET_TOKEN || e.BB_TOKEN) :
   e.TEST_GITHUB_TOKEN === 'yes' ? e.SCRATCHSPACE_GITHUB_TOKEN : undefined;
 const open = (link, secret) => link.provider === 'bitbucket' ? bitbucket(link, bearer(secret, fetch)) :
   github(secret ? { ...link, token:secret } : { ...link, clientId: e.SCRATCHSPACE_GITHUB_CLIENT_ID,
     pem: readFileSync(new URL(e.SCRATCHSPACE_GITHUB_PRIVATE_KEY_PATH, new URL('../../',import.meta.url))) });
 const gh = (token || e.TEST_GITHUB === 'yes') && await open({ provider,
-  repo: provider === 'bitbucket' ? e.SCRATCHSPACE_BITBUCKET_REPO : e.SCRATCHSPACE_GITHUB_REPO }, token);
+  repo: repositoryPath(provider, provider === 'bitbucket' ? e.SCRATCHSPACE_BITBUCKET_REPO : e.SCRATCHSPACE_GITHUB_REPO) }, token);
 const before = gh && await gh.head('main');
 source.id = await jira.create(source);
-const git = gh && gitSync({store,client:open,app:token ? null : {projectId:source.id,projectKey:source.key,
+const git = gh && gitSync({store,client:open,app:token ? null : {
   repoId:gh.repoId,repo:gh.repo,installationId:gh.installationId}});
-if (token) await git.connect(source,{provider,repo:gh.repo,token});
+if (token) await git.connect({provider,repo:gh.repo,token});
 const {run} = spaces({jira,store,git});
 let row;
 const call = (op, extra = {}) => run(op, {spaceId:row.spaceId,key:row.key,...extra});

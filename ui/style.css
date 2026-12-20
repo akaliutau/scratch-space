@@ -189,6 +189,28 @@ label.search input { border: 0; padding: 4px }
 .divider { padding-top: 16px; border-top: 1px solid var(--thin) }
 .panel.plan { padding: 23px; position: sticky; top: 18px; margin: 0 }
 .plan h2 { margin-bottom: 20px }
+.plan-status {
+  position: relative; isolation: isolate; margin-top: 14px; padding: 0 10px;
+  height: 30px; line-height: 30px; font-size: 13px; border-radius: 5px;
+  background: var(--ds-background-neutral, #edf0f4);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.plan-status span {
+  position: absolute; inset: 0 auto 0 0; z-index: -1;
+  background: var(--ds-background-accent-yellow-subtler, #ffe380);
+}
+.plan-status .indeterminate { width: 40% }
+@media (prefers-reduced-motion: no-preference) {
+  .plan-status span { transition: width .4s ease }
+  .plan-status .indeterminate { animation: plan-wait 1.4s ease-in-out alternate infinite }
+  @keyframes plan-wait { to { transform: translateX(150%) } }
+  .plan-status span::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(100deg, transparent 30%, #ffffff55, transparent 70%) 0 0 / 250% 100%;
+    animation: plan-highlight 1.6s linear infinite;
+  }
+  @keyframes plan-highlight { from { background-position-x: 100% } to { background-position-x: 0% } }
+}
 .steps { margin: 0 0 22px; list-style: none; padding: 0 }
 .steps li { display: flex; align-items: flex-start; gap: 11px; margin-top: 14px }
 .steps svg { color: var(--blue); margin-top: 2px }

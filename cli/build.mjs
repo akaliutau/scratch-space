@@ -14,15 +14,15 @@ const appId = process.env.SCRATCHSPACE_APP_ID ||
 rmSync(path('dist'), { recursive: true, force: true });
 mkdirSync(path('dist'));
 await build({
-  entryPoints: [path('scratch.mjs')],
-  outfile: path('dist/scratch.mjs'),
+  entryPoints: [path('scratchspace.mjs')],
+  outfile: path('dist/scratchspace.mjs'),
   bundle: true, platform: 'node', format: 'esm', target: 'node22', minifySyntax: true, legalComments: 'none',
   define: { __VERSION__: JSON.stringify(pkg.version), __APP_ID__: JSON.stringify(appId) },
   // yaml ships CommonJS for Node. Give its require() calls a real loader.
   banner: { js: "import { createRequire as __cliRequire } from 'node:module'; const require = __cliRequire(import.meta.url);" },
   logLevel: 'warning',
 });
-chmodSync(path('dist/scratch.mjs'), 0o755);
+chmodSync(path('dist/scratchspace.mjs'), 0o755);
 copyFileSync(path('../skills/scratchspace/SKILL.md'), path('dist/SKILL.md'));
 copyFileSync(path('../LICENSE'), path('dist/LICENSE'));
 console.log('Built ' + pkg.name + ' ' + pkg.version + ' for app ' + appId);

@@ -1,4 +1,4 @@
-// Every command in one table. It drives the overview, `scratch help <command>`,
+// Every command in one table. It drives the overview, `scratchspace help <command>`,
 // the --yes rule and completions, so they cannot drift apart.
 const yes = ['--yes', 'Confirm the change'];
 const groups = {
@@ -15,7 +15,7 @@ const groups = {
   Create: {
     quick: { args: '<work-item>', summary: "Mirror a work item's project for two hours", change: true,
       about: 'Copies the project settings into a new isolated project and copies that one work item.',
-      examples: ['scratch quick PLAT-12 --yes'] },
+      examples: ['scratchspace quick PLAT-12 --yes'] },
     plan: { args: '<recipe.yml>', summary: 'Preview a space definition' },
     create: { args: '<recipe.yml>', summary: 'Create a space from a definition', change: true },
     resume: { args: '<key>', summary: 'Continue an interrupted setup', change: true },
@@ -26,11 +26,11 @@ const groups = {
       options: [['--details', 'Include issue text and project resources']] },
     compare: { args: '<key> [change]', summary: 'Compare the copy with the live source',
       about: 'Lists what differs from the source. Name one change to print its diff.',
-      examples: ['scratch compare SXAB12CD', 'scratch compare SXAB12CD workflows'] },
+      examples: ['scratchspace compare SXAB12CD', 'scratchspace compare SXAB12CD workflows'] },
     workflow: { args: '<key>', summary: "Print the copy's workflow as YAML",
       options: [['--proposed', 'Print it with the Code Review step added']] },
     inspect: { args: '<key> <item>', summary: 'List transitions of a copied work item',
-      about: 'Takes a work item ID from scratch report.' },
+      about: 'Takes a work item ID from scratchspace report.' },
   },
   'Change and test': {
     change: { args: '<key> on|off', summary: 'Turn the Code Review step on or off', change: true },
@@ -40,35 +40,35 @@ const groups = {
     test: { args: '<key>', summary: 'Walk the copied item through the workflow', change: true },
     move: { args: '<key> <item> <transition>', summary: 'Move a copied work item', change: true,
       options: [['--from=<status>', 'The status the item is in now']],
-      examples: ['scratch move SXAB12CD 10042 31 --from="In Progress" --yes'] },
+      examples: ['scratchspace move SXAB12CD 10042 31 --from="In Progress" --yes'] },
     watch: { args: '<key> <categories>', summary: 'Choose the settings Save and Deploy read', change: true,
       about: 'Categories: workflows, screens, types, permissions, components, versions, forms, features.',
-      examples: ['scratch watch SXAB12CD workflows,screens,components --yes'] },
+      examples: ['scratchspace watch SXAB12CD workflows,screens,components --yes'] },
     scan: { args: '<key>', summary: 'Refresh the Automation inventory', change: true },
   },
   'Save and deploy': {
     save: { args: '<key>', summary: 'Save and commit to the connected repository', change: true,
-      about: 'Saves the definition and a configuration summary in ScratchSpace. If a Jira admin connected a Bitbucket or GitHub repository for the source, it also commits the changed files and prints the commit link.' },
+      about: 'Saves the definition and a configuration summary in ScratchSpace. With a site repository connected, Save selects this mirror’s branch, commits changed files and prints the commit link.' },
     deploy: { args: '<key>', summary: 'Preview, then deploy changes to the source',
       about: 'Without --yes it prints a preview and a plan ID. Repeat the command with that --plan and --yes to deploy exactly that preview to the project the copy was made from.',
       options: [['--only=<keys>', 'Only these changes, e.g. workflows,components/123'],
         ['--plan=<plan-id>', 'The plan ID from the preview'], ['--yes', 'Deploy. Requires --plan.'],
         ['--include-permissions', 'Also confirm a permission scheme change'],
         ['--restore-review', 'Confirm reversing a deployed Code Review step']],
-      examples: ['scratch deploy SXAB12CD --only=workflows', 'scratch deploy SXAB12CD --only=workflows --plan=<plan-id> --yes'] },
+      examples: ['scratchspace deploy SXAB12CD --only=workflows', 'scratchspace deploy SXAB12CD --only=workflows --plan=<plan-id> --yes'] },
   },
   Lifecycle: {
-    extend: { args: '<key> <duration>', summary: 'Keep a space longer', change: true, examples: ['scratch extend SXAB12CD 2h --yes'] },
+    extend: { args: '<key> <duration>', summary: 'Keep a space longer', change: true, examples: ['scratchspace extend SXAB12CD 2h --yes'] },
     destroy: { args: '<key>', summary: 'Move a space to Jira trash', change: true,
       about: 'Removes the copy, or both projects of a sample pair. Deployed settings and saved definitions stay.' },
   },
   Setup: {
     completion: { args: 'bash|zsh|fish', summary: 'Print a shell completion script',
-      examples: ['scratch completion bash >> ~/.bashrc', 'scratch completion zsh > "${fpath[1]}/_scratch"',
-        'scratch completion fish > ~/.config/fish/completions/scratch.fish'] },
+      examples: ['scratchspace completion bash >> ~/.bashrc', 'scratchspace completion zsh > "${fpath[1]}/_scratchspace"',
+        'scratchspace completion fish > ~/.config/fish/completions/scratchspace.fish'] },
     skill: { summary: 'Print the skill file for coding agents',
       examples: ['mkdir -p .claude/skills/scratchspace',
-        'scratch skill > .claude/skills/scratchspace/SKILL.md'] },
+        'scratchspace skill > .claude/skills/scratchspace/SKILL.md'] },
     version: { summary: 'Print the CLI version' },
   },
 };
@@ -94,13 +94,13 @@ const signature = name => (name + ' ' + (spec[name].args || '')).trim();
 export function usage(name) {
   if (!name) {
     const width = Math.max(...Object.keys(spec).map(n => signature(n).length));
-    return ['Usage: scratch <command> [options]', '',
+    return ['Usage: scratchspace <command> [options]', '',
       'Test Jira configuration changes in a disposable copy, then deploy what passed.',
       ...Object.entries(groups).flatMap(([title, entries]) =>
         ['', title, ...rows(Object.keys(entries).map(n => [signature(n), spec[n].summary]), width)]),
       '', 'Options', ...rows([['--yes', 'Confirm a change. Every change needs it.'], ...global], width),
       '', 'Environment', ...rows(environment, width),
-      '', 'Run scratch help <command> for its options and examples.',
+      '', 'Run scratchspace help <command> for its options and examples.',
       'Output is readable in a terminal, and JSON when piped or with --json.',
       'Exit codes: 0 success, 1 error, 2 a deployment with changes Jira refused.',
     ].join('\n');
@@ -108,7 +108,7 @@ export function usage(name) {
   const { args, summary, about, options = [], examples = [], change } = spec[name];
   const own = [...options, ...(change && !options.some(([flag]) => flag === '--yes') ? [yes] : [])];
   const width = Math.max(...[...own, ...global].map(([flag]) => flag.length));
-  return ['Usage: scratch ' + name + (args ? ' ' + args : '') + ' [options]', '', summary + '.',
+  return ['Usage: scratchspace ' + name + (args ? ' ' + args : '') + ' [options]', '', summary + '.',
     ...(about ? ['', ...wrap(about)] : []),
     ...(own.length ? ['', 'Options', ...rows(own, width)] : []),
     '', 'Global options', ...rows(global, width),

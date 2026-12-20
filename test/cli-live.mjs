@@ -21,9 +21,9 @@ const actor = await jira.actor();
 assert.ok(actor.admin && await jira.workflows.reviewStatus(),'Requires Jira admin and an existing Code Review status.');
 
 async function cli(...args) {
-  const {stdout} = await promisify(execFile)(process.execPath,['cli/scratch.mjs',...args],{
+  const {stdout} = await promisify(execFile)(process.execPath,['cli/scratchspace.mjs',...args],{
     timeout:600000,env:{PATH:process.env.PATH,HOME:process.env.HOME,SCRATCHSPACE_ENVIRONMENT:'development',
-      // Reuse the sign-in from `scratch login` wherever this shell keeps it.
+      // Reuse the sign-in from `scratchspace login` wherever this shell keeps it.
       ...Object.fromEntries(['SCRATCHSPACE_CONFIG_DIR','XDG_CONFIG_HOME','APPDATA'].filter(k => process.env[k]).map(k => [k,process.env[k]]))},
   });
   return args[0] === 'workflow' ? stdout : JSON.parse(stdout);
@@ -193,7 +193,7 @@ async function deployAndVerify(source,mirror,act) {
 }
 
 const name = 'cli-' + randomUUID().slice(0,8);
-const dir = mkdtempSync(join(tmpdir(),'scratchspace-cli-'));
+const dir = mkdtempSync(join(tmpdir(),'scratchspace-'));
 let original,mirror;
 try {
   original = await cli('create',recipe(name),'--yes');

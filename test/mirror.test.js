@@ -35,7 +35,7 @@ async function setup({connected=false,saveFirst=false} = {}) {
     options.discover ? {repositories:[gh.repo]} : gh});
   const {run} = spaces({ ...site, store, git });
   if (git) {
-    const result = await run('connect',{project:'PLAT',repo:gh.repo});
+    const result = await run('connect',{repo:gh.repo});
     assert.equal(result.links[0].repo,gh.repo);
   }
   const plan = await run('plan',{definition});
@@ -130,9 +130,9 @@ test('GitHub connection is admin-only. Repeated saves make one branch and commit
   assert.equal((await run('home')).definitions[0].name,'isolated');
   user.admin=false;
   await assert.rejects(run('connections'),/Administer Jira/);
-  await assert.rejects(run('connect',{project:'PLAT',repo:null}),/Administer Jira/);
+  await assert.rejects(run('connect',{repo:null}),/Administer Jira/);
   user.admin=true;
-  assert.deepEqual((await run('connect',{project:'PLAT',repo:null})).links,[]);
+  assert.deepEqual((await run('connect',{repo:null})).links,[]);
   assert.equal((await call('save')).sync,undefined);
 });
 

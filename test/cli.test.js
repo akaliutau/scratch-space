@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { command } from '../cli/scratch.mjs';
+import { command } from '../cli/scratchspace.mjs';
 import { toolClient, previewSelection } from '../cli/tools.mjs';
 import { cliClient } from './cli-client.js';
 import { settingsClient } from '../src/settings.js';
@@ -20,7 +20,7 @@ test('CLI checks Forge progress after an interrupted setup without replaying an 
     writes++;
     throw Error('Forge platform failed to process runtime HTTP request - 502 - UPSTREAM_FAILURE');
   });
-  await assert.rejects(cli('quick','DT123-1','--yes'),/scratch resume SX123 --yes/);
+  await assert.rejects(cli('quick','DT123-1','--yes'),/scratchspace resume SX123 --yes/);
   assert.equal(writes,1);
   current = {...pending,status:'ready',step:null};
   const result = await cli('quick','DT123-1','--yes');

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import YAML from 'yaml';
-import { command, commands } from '../cli/scratch.mjs';
+import { command, commands } from '../cli/scratchspace.mjs';
 import { toolNames } from '../cli/tools.mjs';
 import { diff, render, timeLeft } from '../cli/format.mjs';
 import { endpoint, signOut, signedIn } from '../cli/session.mjs';
@@ -19,22 +19,24 @@ const pkg = JSON.parse(readFileSync(new URL('../cli/package.json', import.meta.u
 
 test('version, help, suggestions, completions and the agent skill need no connection', async () => {
   const offline = () => assert.fail('No connection expected.');
+  assert.equal(pkg.name,'scratchspace');
+  assert.deepEqual(pkg.bin,{ scratchspace:'dist/scratchspace.mjs' });
   assert.equal(await command(['--version'], offline), pkg.version);
   assert.equal(await command(['version'], offline), pkg.version);
-  assert.match(await command([], offline), /^Usage: scratch <command> \[options\]\n/);
+  assert.match(await command([], offline), /^Usage: scratchspace <command> \[options\]\n/);
   assert.equal(await command(['help', 'deploy'], offline), await command(['deploy', '--help'], offline));
-  assert.match(await command(['deploy', '-h'], offline), /^Usage: scratch deploy <key> \[options\]\n[\s\S]*--plan=<plan-id> +The plan ID/);
+  assert.match(await command(['deploy', '-h'], offline), /^Usage: scratchspace deploy <key> \[options\]\n[\s\S]*--plan=<plan-id> +The plan ID/);
   assert.match(await command(['help', 'save'], offline), /\n {2}--yes +Confirm the change\n/);
   assert.doesNotMatch(await command(['help', 'list'], offline), /--yes/);
-  await assert.rejects(command(['help', 'depoly'], offline), /Did you mean scratch deploy\?/);
+  await assert.rejects(command(['help', 'depoly'], offline), /Did you mean scratchspace deploy\?/);
   for (const topic of [undefined, ...commands.filter(c => c !== 'help')])
     for (const line of (await command(topic ? ['help', topic] : [], offline)).split('\n'))
       assert.ok(line.length <= 80, 'Help fits an 80-column terminal: ' + line);
-  await assert.rejects(command(['lst'], offline), /Did you mean scratch list\?/);
-  await assert.rejects(command(['frobnicate'], offline), /Run scratch --help/);
+  await assert.rejects(command(['lst'], offline), /Did you mean scratchspace list\?/);
+  await assert.rejects(command(['frobnicate'], offline), /Run scratchspace --help/);
   await assert.rejects(command(['save', 'SX1'], offline), /Confirm mutations with --yes/);
-  assert.match(await command(['completion', 'bash'], offline), /complete -F _scratch scratch scratchspace/);
-  assert.match(await command(['completion', 'zsh'], offline), /^#compdef scratch scratchspace/);
+  assert.match(await command(['completion', 'bash'], offline), /complete -F _scratchspace scratchspace/);
+  assert.match(await command(['completion', 'zsh'], offline), /^#compdef scratchspace/);
   assert.match(await command(['completion', 'fish'], offline), /complete -c scratchspace/);
   await assert.rejects(command(['completion', 'tcsh'], offline), /bash, zsh or fish/);
   const skill = await command(['skill'], offline);
@@ -74,7 +76,7 @@ test('doctor names missing tools and the admin step without opening a browser', 
   const before = await command(['doctor'], unreachable);
   assert.equal(before.failed, false);
   assert.equal(before.checks.find(c => c.name === 'Sign-in').ok, null);
-  assert.match(render(['doctor'], before), /Sign in to finish the checks: scratch login/);
+  assert.match(render(['doctor'], before), /Sign in to finish the checks: scratchspace login/);
 
   const hash = createHash('md5').update(endpoint()).digest('hex');
   mkdirSync(join(dir, 'mcp-remote-v1'));
@@ -110,7 +112,7 @@ test('terminal output is aligned, actionable and never replaces the JSON contrac
   assert.match(preview, /workflows {10}Replace project scheme/);
   assert.match(preview, /components\/7 {7}API · Update/);
   assert.match(preview, /! Survey · Jira Surveys are excluded\./);
-  assert.match(preview, /Next {2}scratch deploy SXAB12CD --only=workflows,components\/7 --plan=abc --yes$/);
+  assert.match(preview, /Next {2}scratchspace deploy SXAB12CD --only=workflows,components\/7 --plan=abc --yes$/);
 
   const saved = render(['save', 'SXAB12CD'], { ...row, sync: { sha: 'a'.repeat(40), branch: 'scratch/SXAB12CD-1a2b3c4d', committed: true,
     provider: 'bitbucket', url: 'https://bitbucket.org/team/config/commits/' + 'a'.repeat(40) } }, { now });

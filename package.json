@@ -8,7 +8,7 @@
     "build:cli": "npm run build --prefix cli",
     "pack:cli": "npm pack ./cli --pack-destination cli",
     "link:cli": "npm run build:cli && cd cli && npm link",
-    "unlink:cli": "npm rm -g scratchspace-cli",
+    "unlink:cli": "npm rm -g scratchspace",
     "dev": "vite",
     "automation": "node --env-file=../.env cli/automation.mjs",
     "test": "node --test test/*.test.js",
@@ -42,7 +42,7 @@
     "prosemirror-view": "1.42.3"
   },
   "bin": {
-    "scratch": "cli/scratch.mjs"
+    "scratchspace": "cli/scratchspace.mjs"
   },
   "license": "MIT"
 }

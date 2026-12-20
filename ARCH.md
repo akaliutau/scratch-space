@@ -15,7 +15,7 @@ Coding agent → optional CLI → MCP     → Forge actions ─┘            �
 
 [Spaces](src/spaces.js) resolves the Jira caller on every request.
 [Review](src/review.js) owns the mirror record. The global page, Forge
-actions and [CLI](cli/scratch.mjs) use its generated key and UUID.
+actions and [CLI](cli/scratchspace.mjs) use its generated key and UUID.
 Refreshing or returning to the app reads progress. Only an explicit
 request can resume a deployment. The browser caches a navigation hint.
 The CLI keeps no second inventory or Jira credentials.
@@ -181,10 +181,11 @@ or cleanup. The copy still has to pass scheme verification before seeding.
 An explicit Jira feature refusal is recorded separately after checking the
 unchanged destination. Only verified writes enter the recovery point.
 
-An admin can connect a supported project to a private Bitbucket or GitHub
+An admin can connect the Jira site to one private Bitbucket or GitHub
 repository with a repository-scoped access token, or on one pinned site
 through an operator GitHub App. Save keeps a native summary first and
-optionally commits changed review files to the mirror branch. The token
+commits changes to the mirror’s branch when a repository is connected.
+Save derives the branch from the work item or source key and the mirror ID. The token
 lives in Forge secret storage and only the backend uses it, so Rovo, MCP
 clients and the CLI commit without holding a credential. Bitbucket commits
 use the form-encoded `src` endpoint with the previous head as `parents`;

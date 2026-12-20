@@ -5,15 +5,12 @@ import { github } from '../src/github.js';
 import { developmentSite } from './site.js';
 
 const e = process.env;
-const [source] = process.argv.slice(2);
-if (!/^[A-Z0-9]{2,10}$/.test(source)) throw Error('Specify a single Jira project key.');
-const { jira, request } = developmentSite();
+const { request } = developmentSite();
 const { cloudId } = await request('GET','/_edge/tenant_info');
-const { id: projectId, key: projectKey } = await jira.source(source);
 const pem = readFileSync(new URL(e.SCRATCHSPACE_GITHUB_PRIVATE_KEY_PATH, new URL('../../', import.meta.url)));
 const client = await github({ repo: e.SCRATCHSPACE_GITHUB_REPO, clientId: e.SCRATCHSPACE_GITHUB_CLIENT_ID, pem });
 const binding = {
-  cloudId, projectId, projectKey, repo: client.repo, clientId: e.SCRATCHSPACE_GITHUB_CLIENT_ID,
+  cloudId, repo: client.repo, clientId: e.SCRATCHSPACE_GITHUB_CLIENT_ID,
   repoId: client.repoId, installationId: client.installationId,
 };
 function secret(key, value) {

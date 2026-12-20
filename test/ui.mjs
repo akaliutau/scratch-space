@@ -29,7 +29,7 @@ try {
       'main button, main h1, main h2, main .facts, main .panel, main dialog, main table'
     )].map(el => {
       const {x,y,width,height} = el.getBoundingClientRect();
-      return [el.textContent,x,y,width,height,getComputedStyle(el).opacity];
+      return [el.matches('.plan') ? el.querySelector('.actions').textContent : el.textContent,x,y,width,height,getComputedStyle(el).opacity];
     }));
     const before = await layout();
     await page.evaluate(op => {
@@ -50,6 +50,11 @@ try {
       assert.equal(await control.getAttribute('aria-busy'),'true');
       assert.equal(await page.locator('main .spin').count(),1);
       assert.equal(await page.locator('.loading').count(),0);
+      if (op === 'apply') {
+        const status = page.locator('.plan-status[role=status]');
+        assert.ok(['Preparing the mirror','Creating the Kanban project'].includes(await status.textContent()));
+        assert.ok(await status.locator('span').evaluate(el => el.offsetWidth > 0));
+      }
       const during = await layout();
       const index = await control.evaluate(el => [...document.querySelectorAll(
         'main button, main h1, main h2, main .facts, main .panel, main dialog, main table'
@@ -71,7 +76,7 @@ try {
 
   await page.goto(server.resolvedUrls.local[0]);
   const cliText = async (...args) => {
-    const result = await promisify(execFile)(process.execPath, ['cli/scratch.mjs','--preview', ...args],
+    const result = await promisify(execFile)(process.execPath, ['cli/scratchspace.mjs','--preview', ...args],
       { env: { ...process.env, SCRATCHSPACE_PREVIEW_URL: server.resolvedUrls.local[0] } });
     return result.stdout;
   };
@@ -110,8 +115,24 @@ try {
   await page.getByRole('combobox',{name:'Work items'}).selectOption('ticket');
   await page.getByLabel(/Work item key/).fill('OPS-12');
   await see('Enter a work item key from PLAT.');
-  await page.getByLabel(/Work item key/).fill('plat-12');
+  await page.getByLabel(/Work item key/).fill('plat-13');
   await see('Copy 1 work item');
+  const status = page.locator('.plan-status[role=status]');
+  const idle = await status.boundingBox();
+  assert.ok(idle.height > 0);
+  assert.equal(await status.textContent(), '');
+  await page.route('**/__preview', async route => {
+    if (route.request().postDataJSON().op !== 'apply') return route.continue();
+    await route.fulfill({json:{errorMessage:'Preview failed. Try again.'}});
+  });
+  await click('Create space');
+  await see('Preview failed. Try again.');
+  assert.equal(await status.textContent(), '');
+  assert.equal(await status.locator('span').count(), 0);
+  assert.equal((await status.boundingBox()).height, idle.height);
+  await page.unroute('**/__preview');
+  await page.getByLabel(/Work item key/).fill('PLAT-12');
+  await page.getByText('Preview failed. Try again.').waitFor({state:'hidden'});
   // The server completed a setup step but the browser missed the response.
   await page.route('**/__preview',async route => {
     if (route.request().postDataJSON().op !== 'resume') return route.continue();
@@ -143,7 +164,7 @@ try {
   const agent = await cli('quick','PLAT-12','--yes');
   assert.equal(agent.source,'PLAT');
   assert.equal(agent.mirror,true);
-  const directory = await mkdtemp(join(tmpdir(), 'scratchspace-cli-'));
+  const directory = await mkdtemp(join(tmpdir(), 'scratchspace-'));
   try {
     const file = join(directory, 'story.yml');
     await writeFile(file, await cliText('workflow', agent.key, '--proposed'));
@@ -212,8 +233,29 @@ try {
   await page.getByRole('combobox', { name: /Work items/ }).selectOption('query');
   await click('Add check');
   await see('Create a project mirroring PLAT');
+  const messages = [];
+  const long = 'Copying screens · ' + 'a very long progress message '.repeat(6);
+  await page.route('**/__preview', async route => {
+    const op = route.request().postDataJSON().op;
+    if (op !== 'resume') return route.continue();
+    const response = await route.fetch();
+    const row = await response.json();
+    if (row.step === 'configure') row.progress = long;
+    messages.push(await status.evaluate(el => ({
+      label:el.textContent, width:parseFloat(el.querySelector('span').style.width),
+      ellipsis:el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis',
+      height:el.offsetHeight,
+    })));
+    await route.fulfill({response,json:row});
+  });
   await click('Create space');
   await see('1 of 1 passed');
+  await page.unroute('**/__preview');
+  assert.equal(messages[0].label,'Reading project settings');
+  assert.ok(messages.some(m => m.label === long && m.ellipsis));
+  assert.ok(messages.some(m => m.label === 'Copying components'));
+  assert.equal(messages.at(-1).label,'Copying work items');
+  assert.ok(messages.every((m,i) => m.height === idle.height && (!i || m.width > messages[i-1].width)));
   await click('Deploy changes');
   await see('No deployable settings have changed since the last sync.');
   await page.getByRole('dialog').getByRole('button',{name:'Close'}).last().click();
@@ -289,24 +331,25 @@ try {
   await page.locator('header').getByRole('button',{name:'Spaces',exact:true}).click();
 
   await click('Repository connections');
-  await page.getByLabel('Jira source project').selectOption('OPS');
-  await page.getByLabel('Private repository').fill('team/config');
+  await page.getByLabel('Repository host').selectOption('github');
+  assert.equal(await page.getByLabel('Jira source project').count(),0);
+  assert.equal(await page.getByLabel('Authorize with').inputValue(),'app');
+  await click('Connect repository');
+  await see('GitHub · GitHub App');
+  await click('Disconnect');
+  await button('Disconnect').waitFor({state:'hidden'});
+  await page.getByLabel('Repository host').selectOption('bitbucket');
+  assert.equal(await page.getByLabel('Private repository').getAttribute('placeholder'),'acme/team-config');
+  await page.getByLabel('Private repository').fill('bitbucket.org/team/config.git');
   assert.ok(await button('Connect repository').isDisabled());
   await page.getByLabel('Repository access token').fill('ATATT3xFfGF0' + 'x'.repeat(30));
   await see('This is a personal Atlassian API token. Create a repository access token in Bitbucket instead.');
   assert.ok(await button('Connect repository').isDisabled());
   await page.getByLabel('Repository access token').fill('ATCTT3xFfGN0' + 'x'.repeat(40));
   await click('Connect repository');
-  await page.getByText('Bitbucket · team/config · Access token').waitFor();
+  await see('team/config');
+  await see('Bitbucket · Access token');
   assert.equal(await page.getByLabel('Repository access token').inputValue(),'');
-  // The operator GitHub App stays available beside token connections.
-  await page.getByLabel('Jira source project').selectOption('PLAT');
-  await page.getByLabel('Repository host').selectOption('github');
-  assert.equal(await page.getByLabel('Authorize with').inputValue(),'app');
-  await click('Connect repository');
-  await page.getByText('GitHub · team/config · GitHub App').waitFor();
-  await page.getByRole('dialog').locator('.result').filter({hasText:'PLAT'}).getByRole('button',{name:'Disconnect'}).click();
-  await page.getByText('GitHub · team/config · GitHub App').waitFor({state:'hidden'});
   await click('Done');
   const recipes = await mkdtemp(join(tmpdir(), 'scratchspace-recipe-'));
   try {
@@ -317,6 +360,11 @@ try {
     assert.ok(first.sync.committed);
     assert.equal(first.sync.provider,'bitbucket');
     assert.match(first.sync.url,/^https:\/\/bitbucket\.org\/team\/config\/commits\/[a-f0-9]{40}$/);
+    const other = await cli('quick','PLAT-12','--yes');
+    const separate = await cli('save',other.key,'--yes');
+    assert.match(separate.sync.branch,/^scratch\/PLAT-12-/);
+    assert.equal((await cli('save',space.key,'--yes')).sync.sha,first.sync.sha);
+    await cli('destroy',other.key,'--yes');
     await writeFile(workflow,await cliText('workflow',space.key,'--proposed'));
     await cli('apply',space.key,workflow,'--yes');
     await cli('test',space.key,'--yes');
@@ -354,7 +402,8 @@ try {
   });
   await click('Form');
   assert.equal(await page.getByLabel('Space name').inputValue(), 'from-file');
-  await click('Create space');
+  assert.equal(await status.textContent(), '');
+  await stableClick(button('Create space'),'apply');
   await see('No work items yet. Create one in Jira, then refresh.');
   await closeSpace();
   assert.deepEqual(errors, []);

@@ -162,6 +162,7 @@ function App() {
   const [guide, setGuide] = useState(false);
   const [access, showAccess] = useState(false);
   const [connections, configure] = useState(false);
+  const [repositoryVersion, repositoryChanged] = useState(0);
   const [sample, trySample] = useState(false);
   const [isolation, explain] = useState(false);
   const [, tick] = useState(0);
@@ -258,10 +259,10 @@ function App() {
       {error && <Notice kind="error">{error} <button className="link" onClick={load}>Retry</button></Notice>}
       {model && <>
         {!model.user.admin && page === 'editor' && <Notice>Mirror an approved source. Ask a Jira admin to check Team access.</Notice>}
-        {page === 'editor' ? <Editor initial={route.initial} model={model} cancel={() => go(route.previous)}
+        {page === 'editor' ? <Editor initial={route.initial} model={model} repositoryVersion={repositoryVersion} cancel={() => go(route.previous)}
           sample={() => trySample(true)} open={open} saved={item => setModel(m => ({ ...m, definitions: replace(m.definitions, item) }))}/> :
         page === 'detail' && route.space.managed ? <Review key={route.space.spaceId} initial={route.space} home={() => { home(); load(); }}
-          update={update} duplicate={duplicate} deleted={() => { home(); load(); }}/> :
+          update={update} repositoryVersion={repositoryVersion} duplicate={duplicate} deleted={() => { home(); load(); }}/> :
         page === 'detail' ? <Detail initial={route.space} home={home} update={update} start={start}
           deleted={() => { setModel(m => ({ ...m, spaces: m.spaces.filter(s => s.spaceId !== route.space.spaceId) })); home(); }}/> :
         <Library key={page} model={model} saved={page === 'saved'} open={open} start={start}
@@ -270,7 +271,7 @@ function App() {
       </>}
     </main>
     {access && <TeamAccess close={() => showAccess(false)}/>}
-    {connections && <Connections close={() => configure(false)}/>}
+    {connections && <Connections close={() => configure(false)} changed={() => repositoryChanged(v => v + 1)}/>}
     {guide && <Guide start={start} agent={guide === 'agent'} close={() => setGuide(false)}
       sample={() => trySample(true)} isolation={() => explain(true)}/>}
     {sample && <Sample admin={model.user.admin} close={() => trySample(false)}

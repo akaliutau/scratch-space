@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
-import { providers, repositoryName, tokenPage, tokenProblem } from '../src/repository.js';
+import { providers, repositoryName, repositoryPath, tokenPage, tokenProblem } from '../src/repository.js';
 import { call, openExternal } from './api';
 import { Action, Modal, Notice } from './common';
 
 const guide = {
-  bitbucket:{ place:'workspace/repository', token:'Repository access token',
+  bitbucket:{ place:'acme/team-config', token:'Repository access token',
     scope:'Create it under Repository settings → Security → Access tokens with Repositories: Write.' },
   github:{ place:'owner/repository', token:'Fine-grained access token',
     scope:'The form opens pre-filled with Contents: Read and write. Under Repository access choose Only select repositories and this repository.' },
@@ -17,10 +17,8 @@ function expiry({ tokenExpires }) {
   return days <= 0 ? 'token expired' : days <= 14 ? 'token expires in ' + days + (days === 1 ? ' day' : ' days') : null;
 }
 
-export function Connections({ close }) {
+export function Connections({ close, changed }) {
   const [data,set] = useState(null);
-  const [projects,list] = useState([]);
-  const [project,choose] = useState('');
   const [provider,host] = useState('bitbucket');
   const [method,authorize] = useState('token');
   const [repo,edit] = useState('');
@@ -32,8 +30,7 @@ export function Connections({ close }) {
   const discovered = app?.repositories?.[0] || app?.suggested || '';
   function refresh() {
     fail(''); wait('refresh');
-    Promise.all([call('connections'),call('projects')])
-      .then(([connections,options]) => { set(connections); list(options); })
+    call('connections').then(set)
       .catch(e => fail(e.message))
       .finally(() => wait(''));
   }
@@ -45,35 +42,32 @@ export function Connections({ close }) {
     edit(installed ? installed.repositories?.[0] || installed.suggested || '' : '');
     type(''); fail('');
   }
-  async function change(key,input) {
-    wait(input ? 'connect' : key); fail('');
+  async function change(input) {
+    wait(input ? 'connect' : 'disconnect'); fail('');
     try {
-      set(await call('connect',{project:key,...(input || {repo:null})}));
-      choose(''); type('');
-      if (input?.token) edit('');
+      set(await call('connect',input || {repo:null}));
+      type('');
+      if (!byApp) edit('');
+      changed();
     } catch (e) { fail(e.message); }
     finally { wait(''); }
   }
-  const name = repo.trim(), secret = token.trim();
-  const existing = data?.links.find(l => l.projectKey === project);
+  const name = repositoryPath(provider,repo), secret = token.trim();
+  const existing = data?.links[0];
   const same = existing?.provider === provider && existing.repo === name;
   const problem = !byApp && secret && tokenProblem(provider,secret);
-  const ready = project && repositoryName.test(name) && (byApp ?
+  const ready = repositoryName.test(name) && (byApp ?
     !(same && existing.auth === 'app') && (!app.repositories || app.repositories.includes(name)) : secret && !problem);
   return <Modal title="Repository connections" close={() => !busy && close()}>
-    <p>Save commits watched settings to a private branch for each mirror. Deploy changes works directly in Jira.</p>
-    {data?.links.map(link => <div key={link.projectId} className="row result">
-      <div><strong>{link.projectKey}</strong>
-        <small>{providers[link.provider]} · {link.repo} · {link.auth === 'app' ? 'GitHub App' : 'Access token'}
-          {expiry(link) && <span className="bad"> · {expiry(link)}</span>}</small></div>
-      <Action className="plain" locked={!!busy} busy={busy === link.projectKey} onClick={() => change(link.projectKey,null)}>Disconnect</Action>
-    </div>)}
+    <p>Connect one private repository for this site. Save chooses a separate branch for each mirror using the project or work item key.</p>
+    {existing && <div className="row result">
+      <div><strong>{existing.repo}</strong>
+        <small>{providers[existing.provider]} · {existing.auth === 'app' ? 'GitHub App' : 'Access token'}
+          {expiry(existing) && <span className="bad"> · {expiry(existing)}</span>}</small></div>
+      <Action className="plain" locked={!!busy} busy={busy === 'disconnect'} onClick={() => change(null)}>Disconnect</Action>
+    </div>}
     {!data && !error && <p>Loading connections…</p>}
     {data && <div className="form">
-      <label>Jira source project<select disabled={!!busy} value={project} onChange={e => choose(e.target.value)}>
-        <option value="">Choose a project</option>
-        {projects.map(p => <option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}
-      </select></label>
       <div className={app ? 'fields even' : undefined}>
         <label>Repository host<select disabled={!!busy} value={provider} onChange={e => select(e.target.value)}>
           {Object.entries(providers).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
@@ -90,13 +84,15 @@ export function Connections({ close }) {
         <option value="">Choose a private repository with main</option>
         {app.repositories.map(option => <option key={option} value={option}>{option}</option>)}
       </select> : <input disabled={!!busy} value={repo} onChange={e => edit(e.target.value)} placeholder={guide[provider].place}
-        spellCheck={false} autoCapitalize="none"/>}</label>
+        spellCheck={false} autoCapitalize="none"/>}
+        {provider === 'bitbucket' && <small>Use the path after bitbucket.org/ or bitbucket.com/. You can also paste the HTTPS clone URL.</small>}
+      </label>
       {!byApp && <label>{guide[provider].token}<input type="password" disabled={!!busy} value={token} autoComplete="off" spellCheck={false}
         onChange={e => type(e.target.value)} placeholder="Paste once. It is not shown again."/>
         <small>{guide[provider].scope} <Action className="link" disabled={provider === 'bitbucket' && !repositoryName.test(name)}
           onClick={() => openExternal(tokenPage(provider,name))}>Open token settings <ExternalLink/></Action></small></label>}
       {problem && <Notice kind="warn">{problem}</Notice>}
-      {existing && !same && <Notice kind="warn">This will replace the connection for {project}.</Notice>}
+      {existing && name && !same && <Notice kind="warn">This replaces {existing.repo} for the site. Mirrors already saved there can only sync to that repository.</Notice>}
     </div>}
     {error && <Notice kind="error">{error}</Notice>}
     {data && <small className="footnote">The repository needs a default branch named main. A token is stored encrypted in Forge.
@@ -104,7 +100,7 @@ export function Connections({ close }) {
     <div className="actions end">
       <Action className="plain" locked={!!busy} onClick={close}>Done</Action>
       {data && <Action className="primary" busy={busy === 'connect'} locked={!!busy} disabled={!ready}
-        onClick={() => change(project,{provider,repo:name,...(!byApp && {token:secret})})}>
+        onClick={() => change({provider,repo:name,...(!byApp && {token:secret})})}>
         {same && !byApp ? 'Replace token' : 'Connect repository'}</Action>}
     </div>
   </Modal>;

@@ -114,8 +114,8 @@ export function advice(message) {
     return 'Open ScratchSpace once in Jira (Apps → ScratchSpace) and allow access, then run the command again.';
   if (/Enable the space-|No ScratchSpace tools|MCP bridge closed|sign-in timed out|Site is disabled/i.test(message))
     return 'A site admin exposes the tools at admin.atlassian.com → Apps → Sites → your site → Connected apps → ScratchSpace → ' +
-      'Details → Tools → Expose tools to MCP-compatible apps. Then run scratch doctor.';
-  if (/Multiple ScratchSpace environments/.test(message)) return 'For example: SCRATCHSPACE_ENVIRONMENT=production scratch list';
+      'Details → Tools → Expose tools to MCP-compatible apps. Then run scratchspace doctor.';
+  if (/Multiple ScratchSpace environments/.test(message)) return 'For example: SCRATCHSPACE_ENVIRONMENT=production scratchspace list';
   if (/fetch failed|ECONNREFUSED/.test(message)) return 'For --preview, start the local server with npm run dev. Otherwise check the network.';
   return null;
 }

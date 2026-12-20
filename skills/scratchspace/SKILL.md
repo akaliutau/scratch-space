@@ -1,6 +1,6 @@
 ---
 name: scratchspace
-description: Test Jira configuration changes in a disposable mirror before they reach the live project. Use when asked to try, review, compare or deploy a Jira workflow, screen, work type, permission, component, version or form change, or to reproduce a Jira work item in isolation. Uses the `scratch` CLI or the ScratchSpace MCP tools.
+description: Test Jira configuration changes in a disposable mirror before they reach the live project. Use when asked to try, review, compare or deploy a Jira workflow, screen, work type, permission, component, version or form change, or to reproduce a Jira work item in isolation. Uses the `scratchspace` CLI or the ScratchSpace MCP tools.
 ---
 
 # ScratchSpace
@@ -16,9 +16,10 @@ Use the CLI when you have a shell, otherwise the MCP tools of the same names
 (`space-list`, `space-plan`, …) at `https://mcp.atlassian.com/forge/<appId>`.
 
 ```sh
-npx -y scratchspace-cli doctor     # or: npm install -g scratchspace-cli
-scratch login                       # a person completes the browser consent once
-scratch whoami --json
+npm install -g scratchspace
+scratchspace doctor
+scratchspace login                       # a person completes the browser consent once
+scratchspace whoami --json
 ```
 
 If `doctor` reports missing tools, stop and tell the person: a site admin must
@@ -47,22 +48,22 @@ Always pass `--json` and read stdout. Errors arrive on stderr as
 ## Typical session
 
 ```sh
-scratch quick PLAT-12 --yes --json             # mirror PLAT and copy PLAT-12, for two hours
-scratch workflow SXAB12CD --proposed > review.yml
+scratchspace quick PLAT-12 --yes --json             # mirror PLAT and copy PLAT-12, for two hours
+scratchspace workflow SXAB12CD --proposed > review.yml
 #   edit review.yml, or toggle the built-in Code Review step:
-scratch change SXAB12CD on --yes --json
-scratch test SXAB12CD --yes --json             # walks the copied item through the new path
-scratch compare SXAB12CD --json                # what differs from the live source
-scratch compare SXAB12CD workflows --json      # left/right detail for one change
-scratch save SXAB12CD --yes --json             # native record + commit to the connected repository
-scratch deploy SXAB12CD --only=workflows --json            # preview: show it to the person
-scratch deploy SXAB12CD --only=workflows --plan=<planId> --yes --json
-scratch destroy SXAB12CD --yes --json          # moves the copy to Jira trash
+scratchspace change SXAB12CD on --yes --json
+scratchspace test SXAB12CD --yes --json             # walks the copied item through the new path
+scratchspace compare SXAB12CD --json                # what differs from the live source
+scratchspace compare SXAB12CD workflows --json      # left/right detail for one change
+scratchspace save SXAB12CD --yes --json             # native record + commit to the connected repository
+scratchspace deploy SXAB12CD --only=workflows --json            # preview: show it to the person
+scratchspace deploy SXAB12CD --only=workflows --plan=<planId> --yes --json
+scratchspace destroy SXAB12CD --yes --json          # moves the copy to Jira trash
 ```
 
 `save` returns `sync.url` (the Bitbucket or GitHub commit) when a Jira admin
-connected a repository for the source project. Without one it saves only in
-Jira; that is not an error.
+connected a repository for the Jira site. Without a connection, the definition and
+settings are saved in ScratchSpace.
 
 ## Reading results
 
@@ -80,8 +81,8 @@ individual feature changes (listed in `deployed.rejected`; they stay unchanged).
 
 ## Recovery
 
-- `step` set, or an interrupted command: run `scratch report KEY --json`, then
-  `scratch resume KEY --yes --json`. Never re-run `create` blindly.
+- `step` set, or an interrupted command: run `scratchspace report KEY --json`, then
+  `scratchspace resume KEY --yes --json`. Never re-run `create` blindly.
 - `Deployment still pending`: run the same `deploy` preview again before
   confirming anything.
 - `sourceChanged: true`: the live project changed since the copy. Tell the

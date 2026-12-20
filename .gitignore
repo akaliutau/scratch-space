@@ -8,8 +8,11 @@ test-results/
 cli/dist/
 cli/*.tgz
 node_modules/
+
 LIVE-TESTS.md
 PUBLISH.md
 WALKTHROUGH.md
 CONFIGURATION.md
-
+descr-official.txt
+rules.txt
+resources.txt

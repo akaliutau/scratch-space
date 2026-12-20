@@ -65,7 +65,7 @@ export function Sample({ open, close, admin }) {
 function RepositoryLink({ space }) {
   if (!space.linked) return null;
   const {sync,repository,provider = 'github'} = space;
-  const sha = sync?.repo === repository && sync.sha;
+  const sha = sync?.repo === repository && (sync.provider || 'github') === provider && sync.sha;
   return <div><small>{providers[provider]}</small>
     {sha ? <span className="repository-links">
       <Action className="link github-link" icon={GitCommitHorizontal}
@@ -160,7 +160,7 @@ function Inventory({data}) {
   </section>;
 }
 
-export function Review({ initial, home, update, deleted,duplicate }) {
+export function Review({ initial, home, update, deleted,duplicate, repositoryVersion }) {
   const [space, setSpace] = useState(initial);
   const [report, show] = useState(null);
   const [busy, setBusy] = useState('');
@@ -245,9 +245,10 @@ export function Review({ initial, home, update, deleted,duplicate }) {
   const canScan = allowed && space.inventoryOnline && !space.releasing && space.watch?.includes('automation');
   useEffect(() => {
     active.current = true;
+    setSaved(false);
     loadReport().catch(e => fail(e.message));
     return () => { active.current = false; generation.current++; };
-  }, [space.spaceId]);
+  }, [space.spaceId,repositoryVersion]);
   useEffect(() => {
     const refresh = () => {
       if (!document.hidden && !busy && !modal) loadReport().catch(e => fail(e.message));

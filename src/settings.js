@@ -25,7 +25,7 @@ const idOf = resource => {
   return String(id);
 };
 
-async function batches(values, fn, size = 5) {
+export async function batches(values, fn, size = 5) {
   const all = [];
   for (let i = 0; i < values.length; i += size) {
     const results = await Promise.allSettled(values.slice(i, i + size).map(fn));
@@ -223,7 +223,9 @@ export function settingsClient({ get, post, request, workflows, source }) {
         const screen = screens[id];
         screen.ready = await fillScreen(screen.id, data.screens[id], 10);
       });
-      job.progress = 'Copying screens · ' + ids.filter(id => screens[id]?.ready).length + ' of ' + ids.length;
+      const done = ids.filter(id => screens[id]?.ready).length;
+      job.progress = done < ids.length ? 'Copying screens · ' + done + ' of ' + ids.length :
+        parts.includes('screens') ? 'Copying screen schemes' : 'Copying project schemes';
       return false;
     }
     if (parts.includes('screens') && !out.issueTypeScreenScheme) {
@@ -266,7 +268,8 @@ export function settingsClient({ get, post, request, workflows, source }) {
           copies[selected[index]] = {id:w.id,name:w.name};
         }
         check(selected.every(id => copies[id]), 'Jira returned an incomplete workflow copy.');
-        job.progress = 'Copying workflows · ' + Object.keys(copies).length + ' of ' + Object.keys(data.workflows).length;
+        job.progress = missing.length === selected.length ? 'Creating the workflow scheme' :
+          'Copying workflows · ' + Object.keys(copies).length + ' of ' + Object.keys(data.workflows).length;
         return false;
       }
       const { default:standard, ...rest } = data.workflowMap;

@@ -2,7 +2,7 @@ import { payloadStore } from './storage.js';
 import { randomUUID } from 'node:crypto';
 import { automation, jobKey, watchesRules } from './automation.js';
 import { mirrors, canStopRelease } from './mirror.js';
-import { surveyMarker, surveyLimit } from './resources.js';
+import { nextResource, surveyMarker, surveyLimit } from './resources.js';
 import { kinds } from './settings.js';
 import YAML from 'yaml';
 import { requireThat as ensure, printDefinition, duration, sourceItem, watchList, watching } from './definition.js';
@@ -36,12 +36,14 @@ export function workflowSummary(s, user, sourceVisible = true) {
   const canManage = own && (user.admin || !!user.role);
   const canInspect = s.mode === 'mirror' && (canManage || (s.shared && !!user.role));
   const canDeploy = !!canInspect && (user.admin || user.role === 'maintainer');
+  const resource = s.step === 'resources' && nextResource(s);
   return {
     spaceId: s.uid, name: s.def.name, key: s.copy.key, source: sourceVisible ? s.source.key : null,
     created: s.created, expires: s.expires, count: s.copy.ids?.length || 0, expected: s.expected ?? 1,
     status: s.step ? 'pending' : 'ready', cleanupError: s.cleanupError || null,
     managed: true, mirror:s.mode === 'mirror', warning:s.clone?.warning, omitted:s.omitted, ...deploymentSummary(s),
-    progress:s.release?.progress || (['configure','resources'].includes(s.step) && s.clone?.progress), canManage, canExtend: user.admin || canManage,
+    progress:s.release?.progress || (resource && 'Copying ' + resource) || (s.step === 'configure' && s.clone?.progress),
+    canManage, canExtend: user.admin || canManage,
     canInspect:!!canInspect, canDeploy, role:user.role, shared:!!s.shared, pair: s.mode === 'quick',
     workType: s.story?.name, verified: s.verified || false, tested: !!s.test, changed: !!s.changed,
     ...(canInspect ? { watch:watching(s.def,s.source.type),
@@ -387,7 +389,7 @@ export function reviewService({ jira, store, git, now = Date.now, saveRecipe }) 
     const full = s.owner === user.id;
     if (s.mode !== 'quick') {
       const {canInspect} = workflowSummary(s,user);
-      const link = full && git && await git.lookup(s.source).catch(() => null);
+      const link = full && user.admin && git && await git.lookup().catch(() => null);
       const inventoryOnline = full && user.admin && await rules.online(s.owner);
       let items = [], checks = [], resources = [], features, unavailable, software = false, hasSurvey = false;
       if (canInspect && !s.step) {
@@ -539,7 +541,7 @@ export function reviewService({ jira, store, git, now = Date.now, saveRecipe }) 
             data.sourceId = s.source.id;
             await saveRecipe?.(user,s.def,data);
             try {
-              if (git && await git.lookup(s.source)) {
+              if (user.admin && git && await git.lookup()) {
                 const scan = watchesRules(s) && await rules.online(s.owner);
                 if (scan && !await rules.request(s,op)) return { waitingForAutomation:true };
                 s.sync = await git.save(s,data,() => persist(s),scan ? s.rules : undefined);

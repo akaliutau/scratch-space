@@ -3,7 +3,7 @@
 Mirror a Jira project, copy selected work items, test settings in isolation
 and deploy verified changes back to the original project. Reuse the setup
 from YAML and optionally record changes in a private Bitbucket or GitHub
-repository. Coding agents drive the same actions through MCP or the `scratch`
+repository. Coding agents drive the same actions through MCP or the `scratchspace`
 CLI. See [the design](ARCH.md), the [agent skill](skills/scratchspace/SKILL.md)
 and [how to publish](PUBLISH.md).
 
@@ -24,7 +24,7 @@ what stays shared with the site.
    compatible workflow. The switch tests the new path on the copied item.
 4. Open **Changes** and expand a setting to compare it with the live source.
    **Save** keeps a native summary and, when a Jira admin connected a
-   repository for the source, commits the changed files. **View commit** and
+   repository for this site, commits the changed files. **View commit** and
    **Open pull request** open Bitbucket or GitHub.
 5. **Deploy changes** previews the original project. Check individual changes
    and confirm **Deploy to [source key]**. Reopen the mirror to resume after
@@ -65,11 +65,14 @@ in Jira. See [recovery limits](ARCH.md#native-storage-and-recovery).
   and Deploy read. The default covers the four schemes, Jira components,
   unreleased versions, Advanced form templates and unlocked Jira Software
   feature switches. Jira Surveys are excluded. See [supported resources](CONFIGURATION.md#what-a-mirror-copies).
-- **Save** keeps the recipe and a configuration summary. On a project with
-  a connected repository it also makes one commit when files have changed.
+- **Save** keeps the recipe and a configuration summary. With a site repository
+  connected, Save commits changes to a separate branch for each mirror.
   A Jira admin connects a private Bitbucket or GitHub repository under
   **Repository connections**, the branch icon in the header, with a
-  repository-scoped access token. No pull request or webhook is created.
+  repository-scoped access token. For Bitbucket, use the relative path
+  (for example `acme/team-config`) or paste an HTTPS clone URL. Save
+  chooses the branch from the work item or project key and the mirror ID.
+  No pull request or webhook is created.
   See [Connect a repository](CONFIGURATION.md#connect-a-repository).
 - **Deploy changes** previews the original project and changed categories.
   Choose schemes and individual resources. Permissions and reversing a
@@ -88,46 +91,46 @@ categories work without a worker.
 
 ## Coding agent CLI
 
-The `scratch` CLI calls the same Forge actions through Atlassian MCP. It
+The `scratchspace` CLI calls the same Forge actions through Atlassian MCP. It
 signs in with your Atlassian account in the browser. It never asks for an
 API token or a repository credential. Install it from npm (Node 22 or later):
 
 ```sh
-npm install -g scratchspace-cli     # or run once: npx scratchspace-cli doctor
-scratch login                       # browser consent, saved for this computer
-scratch doctor                      # Node, sign-in, exposed tools, Jira access
-scratch whoami
+npm install -g scratchspace               # or run npx scratchspace doctor
+scratchspace login                       # browser consent, saved for this computer
+scratchspace doctor                      # Node, sign-in, exposed tools, Jira access
+scratchspace whoami
 ```
 
 A site admin must first expose the tools, as described in
-[Rovo and MCP](#rovo-and-mcp). `scratch doctor` names any missing tool and
-the admin step. `scratch logout` removes only this CLI's saved sign-in.
+[Rovo and MCP](#rovo-and-mcp). `scratchspace doctor` names any missing tool and
+the admin step. `scratchspace logout` removes only this CLI's saved sign-in.
 
 ```sh
-scratch quick PLAT-12 --yes                 # mirror PLAT and copy PLAT-12 for two hours
-scratch change SXEXAMPLE on --yes           # add the Code Review step to the copy
-scratch test SXEXAMPLE --yes                # walk the copied item through it
-scratch compare SXEXAMPLE workflows         # unified diff against the live source
-scratch save SXEXAMPLE --yes                # native save and a commit, with its URL
-scratch deploy SXEXAMPLE --only=workflows   # preview with a plan ID
-scratch deploy SXEXAMPLE --only=workflows --plan=REVIEWED_PLAN_ID --yes
-scratch destroy SXEXAMPLE --yes
+scratchspace quick PLAT-12 --yes                 # mirror PLAT and copy PLAT-12 for two hours
+scratchspace change SXEXAMPLE on --yes           # add the Code Review step to the copy
+scratchspace test SXEXAMPLE --yes                # walk the copied item through it
+scratchspace compare SXEXAMPLE workflows         # unified diff against the live source
+scratchspace save SXEXAMPLE --yes                # native save and a commit, with its URL
+scratchspace deploy SXEXAMPLE --only=workflows   # preview with a plan ID
+scratchspace deploy SXEXAMPLE --only=workflows --plan=REVIEWED_PLAN_ID --yes
+scratchspace destroy SXEXAMPLE --yes
 ```
 
 In a terminal the CLI prints tables, progress and the next command. Piped,
 or with `--json`, it prints the JSON the actions return, and errors as
 `{"error","hint"}` on stderr. Agents should always pass `--json`. Install
-completions with `scratch completion bash|zsh|fish`. `scratch skill` prints
+completions with `scratchspace completion bash|zsh|fish`. `scratchspace skill` prints
 the [agent skill](skills/scratchspace/SKILL.md) for Claude Code and other
 coding agents.
 
 ```sh
-scratch plan recipe.yml
-scratch create recipe.yml --yes
-scratch report SXEXAMPLE --details
-scratch workflow SXEXAMPLE --proposed > /tmp/review.yml
-scratch apply SXEXAMPLE /tmp/review.yml --yes
-scratch watch SXEXAMPLE workflows,screens,types,permissions,components,versions,forms,features --yes
+scratchspace plan recipe.yml
+scratchspace create recipe.yml --yes
+scratchspace report SXEXAMPLE --details
+scratchspace workflow SXEXAMPLE --proposed > /tmp/review.yml
+scratchspace apply SXEXAMPLE /tmp/review.yml --yes
+scratchspace watch SXEXAMPLE workflows,screens,types,permissions,components,versions,forms,features --yes
 ```
 
 Use `report SXEXAMPLE --details` when the agent is allowed to read issue text
@@ -167,9 +170,8 @@ different environments. `SCRATCHSPACE_CONFIG_DIR` moves the saved sign-in
 (default `~/.config/scratchspace`, `%APPDATA%\scratchspace` on Windows).
 `SCRATCHSPACE_APP_ID` points the CLI at another registration of the app.
 
-Until the package is on npm, `npm run link:cli` installs the same `scratch`
-command from this checkout, the way `npm install -g` will; rebuilding with
-`npm run build:cli` updates it and `npm run unlink:cli` removes it. For offline
+For development, `npm run link:cli` installs `scratchspace` from this checkout.
+Run `npm run build:cli` to update it and `npm run unlink:cli` to remove it. For offline
 testing, run `npm run dev` and add `--preview` to every CLI invocation. The
 CLI and browser share that server's in-memory data until it exits.
 
@@ -187,7 +189,7 @@ MCP-compatible apps** and the tools you want to use. If **Site** is disabled
 on the OAuth page, check this setting in [organization administration](https://admin.atlassian.com/)
 and restart the command. Personal account settings show existing connections.
 For this registration the remote
-server URL is `https://mcp.atlassian.com/forge/a047ca88-f2e2-4d3d-9844-f6da0a60cd0a`.
+server URL is `https://mcp.atlassian.com/forge/79073e54-f681-45e7-b8ff-a55af71ca723`.
 Connect as a user who can access the app on the selected site. Calls without
 Jira authorization fail closed.
 
@@ -228,9 +230,9 @@ Build and pack the npm CLI. [PUBLISH.md](PUBLISH.md) covers publishing it
 and releasing the Forge app.
 
 ```sh
-npm run build:cli      # cli/dist/scratch.mjs, one file plus SKILL.md and LICENSE
-npm run link:cli       # the scratch command on your PATH, pointing at this checkout
-npm run pack:cli       # cli/scratchspace-cli-<version>.tgz, exactly what npm publishes
+npm run build:cli      # cli/dist/scratchspace.mjs, one file plus SKILL.md and LICENSE
+npm run link:cli       # the scratchspace command on your PATH, pointing at this checkout
+npm run pack:cli       # cli/scratchspace-<version>.tgz, exactly what npm publishes
 ```
 
 ```sh
@@ -245,7 +247,15 @@ For an existing installation, redeploy code updates and use
 if working in your own developer space. The repository manifest points at
 the team's development app.
 
-The optional integration tests use `MY_URL`, `MY_EMAIL` and
+To test Save against Bitbucket with simulated Jira projects, set `BB_TOKEN`
+in the ignored `.env` file. The test creates a branch for each of two
+mirrors, verifies both Save entry points and removes its test branches.
+
+```sh
+TEST_BITBUCKET=yes SCRATCHSPACE_BITBUCKET_REPO=acme/team-config node --env-file=.env test/bitbucket-live.mjs
+```
+
+The optional Jira integration tests use `MY_URL`, `MY_EMAIL` and
 `ATLASSIAN_API_TOKEN` from an untracked parent `.env`. Run only on an
 authorized test site. The [live CLI test](LIVE-TESTS.md) exercises all eight
 categories through OAuth and checks Jira directly. The first two commands

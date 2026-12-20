@@ -68,21 +68,30 @@ const { jira } = simulatedJira();
 const store = memory();
 // Private repositories in memory, used only in the local Vite preview.
 // Any pasted token of the right kind connects. Nothing leaves this process.
-const files = new Map();
-let commits = 0;
-const repository = {
-  repo:'team/config', repoId:123, installationId:45,
-  head:async branch => (branch === 'main' ? '0' : String(commits)).padStart(40,'0'),
-  branch:async () => {},
-  read:async (_,path) => files.get(path),
-  commit:async (_,head,changes) => {
-    for (const [path,value] of changes) files.set(path,value);
-    return (++commits).toString(16).padStart(40,'0');
-  },
-};
-const git = gitSync({store,app:{installationId:repository.installationId},client:async link =>
-  link.discover ? {repositories:[repository.repo]} : link.auth === 'token' ?
-    {...repository,installationId:undefined,repo:link.repo,repoId:link.provider + ':' + link.repo} : repository});
+const repositories = new Map();
+const git = gitSync({store,app:{installationId:45},client:async link => {
+  if (link.discover) return {repositories:['team/config']};
+  const repoId = link.provider + ':' + link.repo;
+  if (!repositories.has(repoId)) {
+    const base = '0'.repeat(40);
+    const branches = new Map([['main',base]]);
+    const commits = new Map([[base,new Map()]]);
+    repositories.set(repoId,{
+      repo:link.repo, repoId, installationId:45,
+      head:async branch => branches.get(branch),
+      branch:async (name,sha) => { branches.set(name,sha); },
+      read:async (sha,path) => commits.get(sha).get(path),
+      commit:async (name,head,changes) => {
+        if (branches.get(name) !== head) throw Error('Branch changed.');
+        const sha = commits.size.toString(16).padStart(40,'0');
+        commits.set(sha,new Map([...commits.get(head),...changes]));
+        branches.set(name,sha);
+        return sha;
+      },
+    });
+  }
+  return repositories.get(repoId);
+}});
 const { run } = spaces({ jira, store, git });
 export async function preview(req, res) {
   res.setHeader('Content-Type', 'application/json');

@@ -99,7 +99,7 @@ export function spaces({ jira, platform = jira, store, git, now = Date.now }) {
       steps.push(source ? 'Create a project mirroring ' + source.key : 'Create a Kanban project');
       steps.push('Schedule cleanup after ' + def.ttl);
     }
-    const link = user.admin && git && source && await git.lookup(source).catch(() => null);
+    const link = user.admin && git && source && await git.lookup().catch(() => null);
     const linked = !!link;
     if (source && !current) {
       steps.push('Copy workflows, screens, work type schemes and permissions');
@@ -123,7 +123,8 @@ export function spaces({ jira, platform = jira, store, git, now = Date.now }) {
       if (def.seed?.scenario) steps.push('Enable the incident triage demo');
       if (def.checks?.length) steps.push('Add ' + def.checks.length + ' JQL check' + (def.checks.length > 1 ? 's' : ''));
     }
-    const planId = hash([user.id, role, def, source, items, current?.id, current?.expires, current?.def, linked]);
+    const planId = hash([user.id, role, def, source, items, current?.id, current?.expires, current?.def,
+      linked && [link.provider,link.repoId]]);
     const plan = {
       planId, action, steps, warnings, admin: user.admin, role, canCreate:!!role, count: current?.expected ?? items.length,
       source: source?.name || 'Software · Kanban', definition: printDefinition(def), linked,
@@ -299,11 +300,9 @@ export function spaces({ jira, platform = jira, store, git, now = Date.now }) {
         return git ? git.connections() : {links:[]};
       case 'connect': {
         admin(user);
-        requireThat(git && /^[A-Z][A-Z0-9]{1,9}$/.test(input.project), 'Select a Jira source project.');
-        const project = await jira.source(input.project);
-        requireThat(project.key === input.project, 'The project key changed.');
+        requireThat(git, 'Repository connections are unavailable.');
         const { repo, provider, token } = input;
-        await store.lock('github:' + project.id, () => git.connect(project,repo === null ? null : { repo,provider,token }));
+        await store.lock('repository', () => git.connect(repo === null ? null : { repo,provider,token }));
         return git.connections();
       }
       case 'save': {

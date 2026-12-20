@@ -3,7 +3,8 @@
 // output. A pipe or --json gets the JSON the actions return, unchanged.
 import { previewSelection, toolNames } from './tools.mjs';
 import { advice, configDir, connect, disconnect, endpoint, recall, remember, signedIn, signOut, version } from './session.mjs';
-import { completion, paint, render, stepLabel } from './format.mjs';
+import { completion, paint, render } from './format.mjs';
+import { stepLabel } from '../src/setup.js';
 import { changes, commands, spec, usage } from './help.mjs';
 import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
@@ -25,7 +26,7 @@ function nearest(word) {
 }
 const unknown = word => {
   const guess = nearest(word);
-  return Error('Unknown command ' + word + '.' + (guess ? ' Did you mean scratch ' + guess + '?' : ' Run scratch --help.'));
+  return Error('Unknown command ' + word + '.' + (guess ? ' Did you mean scratchspace ' + guess + '?' : ' Run scratchspace --help.'));
 };
 export { commands };
 
@@ -42,7 +43,7 @@ async function doctor(preview, transport) {
   const done = () => ({checks,failed:checks.some(c => c.ok === false)});
   const major = Number(process.versions.node.split('.')[0]);
   add('Node.js',major >= 22,'v' + process.versions.node,major < 22 && 'Install Node.js 22 or newer.');
-  add('CLI',true,'scratch ' + version);
+  add('CLI',true,'scratchspace ' + version);
   const access = async (client,name) => {
     try {
       const who = await callWithSync(client,'status');
@@ -56,7 +57,7 @@ async function doctor(preview, transport) {
   add('App',true,endpoint());
   const saved = signedIn();
   add('Sign-in',saved || null,saved ? 'Saved in ' + configDir() : 'Not signed in on this computer',
-    !saved && 'Run scratch login. A browser window asks for consent.');
+    !saved && 'Run scratchspace login. A browser window asks for consent.');
   if (!saved) return done();
   try {
     const client = await transport();
@@ -117,13 +118,13 @@ export async function command(argv, transport = connect, {progress = () => {}} =
             continue;
           }
         }
-        throw Error(error.message + ' Check scratch report ' + row.key +
-          '. To continue this mirror, run scratch resume ' + row.key + ' --yes.');
+        throw Error(error.message + ' Check scratchspace report ' + row.key +
+          '. To continue this mirror, run scratchspace resume ' + row.key + ' --yes.');
       }
     }
     if (row.status === 'pending' && !row.managed)
       throw Error('Setup of ' + row.key + ' is pending. Repeat create with the original recipe and --yes.');
-    if (row.step || row.status !== 'ready') throw Error(row.error || 'Setup incomplete. Run scratch report ' + row.key + '.');
+    if (row.step || row.status !== 'ready') throw Error(row.error || 'Setup incomplete. Run scratchspace report ' + row.key + '.');
     return row;
   }
   if (command === 'whoami') return {...await call('status',argv.includes('--sources') ? {sources:true} : {}),...seen};
@@ -131,7 +132,7 @@ export async function command(argv, transport = connect, {progress = () => {}} =
   if (['quick','plan','create'].includes(command)) {
     const issue = key?.toUpperCase();
     if (command === 'quick' && !/^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]*$/.test(issue))
-      throw Error('Supply a Jira work item key, for example scratch quick PLAT-12 --yes.');
+      throw Error('Supply a Jira work item key, for example scratchspace quick PLAT-12 --yes.');
     const definition = command === 'quick' ? YAML.stringify({
       version:1,name:'review-' + issue.toLowerCase(),ttl:'2h',mirror:issue.split('-')[0],
       seed:{jql:'key = ' + issue,limit:1},
@@ -195,7 +196,7 @@ export async function command(argv, transport = connect, {progress = () => {}} =
       const result = await call('deploy',approval);
       if (!result.releasing) {
         if (row.mirror && (result.deployed?.source !== plan.source || !Array.isArray(result.deployed.parts)))
-          throw Error('Missing deployment confirmation for ' + plan.source + '. Check scratch report ' + key + ' before retrying.');
+          throw Error('Missing deployment confirmation for ' + plan.source + '. Check scratchspace report ' + key + ' before retrying.');
         if (result.deployed?.rejected?.length) return {...result,partialDeployment:true};
         return result;
       }
@@ -208,7 +209,7 @@ export async function command(argv, transport = connect, {progress = () => {}} =
   if (['test','save'].includes(command)) return call(command,target);
   if (command === 'report') return call('report',{spaceId:row.spaceId,name:row.name,...(argv.includes('--details') && {details:true})});
   if (['destroy','extend'].includes(command)) return call(command,{...target,name:row.name,...(command==='extend' && {ttl:file})});
-  throw Error('Unknown command. Run scratch --help.');
+  throw Error('Unknown command. Run scratchspace --help.');
 }
 
 if (import.meta.main ?? (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))) {

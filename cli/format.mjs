@@ -40,10 +40,6 @@ export function diff(left, right, context = 3) {
   return ops.flatMap((line, k) => near[k] ? [line] : k && near[k - 1] ? ['  …'] : []);
 }
 
-const steps = { snapshot: 'Reading project settings', configure: 'Copying settings', project: 'Creating the isolated project',
-  verify: 'Verifying isolation', seed: 'Copying work items', resources: 'Copying project resources' };
-export const stepLabel = row => (typeof row.progress === 'string' && row.progress) || steps[row.step] || 'Finishing setup';
-
 export function render(args, value, { color = false, site, now = Date.now() } = {}) {
   const p = paint(color);
   const [command, key] = args.filter(a => !a.startsWith('--'));
@@ -62,7 +58,7 @@ export function render(args, value, { color = false, site, now = Date.now() } = 
 
   if (typeof value === 'string') return value.trimEnd();
   if (command === 'list') {
-    if (!value.length) return 'No scratch spaces yet.' + next('scratch quick PLAT-12 --yes').join('\n');
+    if (!value.length) return 'No scratch spaces yet.' + next('scratchspace quick PLAT-12 --yes').join('\n');
     return table(['NAME', 'KEY', 'FROM', 'STATUS', 'ITEMS', 'EXPIRES'], value.map(s =>
       [s.name, s.key, origin(s), state(s), s.count + '/' + s.expected, timeLeft(s.expires, now)]),
       (cell, i) => i === 3 ? tone(cell) : i === 0 ? p.bold(cell) : cell).join('\n');
@@ -70,7 +66,7 @@ export function render(args, value, { color = false, site, now = Date.now() } = 
   if (command === 'plan') return [p.bold('Plan') + '  ' + value.action + ' · ' + value.source + ' · ' + value.count + ' work item' + (value.count === 1 ? '' : 's'),
     ...value.steps.map(s => '  • ' + s), ...value.warnings.map(w => warn + w),
     ...(value.canCreate === false ? [p.red('  You cannot create this space. Ask a Jira admin to enable team access.')] : []),
-    ...next('scratch create ' + (key || 'recipe.yml') + ' --yes')].join('\n');
+    ...next('scratchspace create ' + (key || 'recipe.yml') + ' --yes')].join('\n');
   if (command === 'report' && value.space) return [headline(value.space), ...review(value.space), ...link(value.space.key),
     ...(value.checks.length ? ['', ...value.checks.map(c => (c.pass ? ok : p.red('✗ ')) + c.name + '  ' +
       (c.error || c.actual + ' of ' + c.expect + ' expected'))] : []),
@@ -83,7 +79,7 @@ export function render(args, value, { color = false, site, now = Date.now() } = 
       : [p.dim('No differences in the watched settings.')]),
     ...(value.detail ? ['', p.dim('--- ' + value.source), p.dim('+++ ' + value.key), ...(value.detail.redacted ? [warn + 'Sensitive values are shown as fingerprints.'] : []),
       ...diff(value.detail.left || '', value.detail.right || '').map(l => l[0] === '+' ? p.green(l) : l[0] === '-' ? p.red(l) : p.dim(l))]
-      : value.rows.length ? next('scratch compare ' + value.key + ' ' + value.rows[0].key) : [])].join('\n');
+      : value.rows.length ? next('scratchspace compare ' + value.key + ' ' + value.rows[0].key) : [])].join('\n');
   if (command === 'deploy' && value.planId && !value.spaceId) {
     const rows = [...value.parts.filter(k => ['workflows', 'screens', 'types', 'permissions'].includes(k)).map(k => [k, 'Replace project scheme']),
       ...(value.changes || []).map(c => [c.key, (c.name || '') + ' · ' + (c.state ? (c.state === 'ENABLED' ? 'Enable' : 'Disable') : c.sourceId ? 'Update' : 'Create')])];
@@ -92,7 +88,7 @@ export function render(args, value, { color = false, site, now = Date.now() } = 
       ...(rows.length ? rows.map(([k, detail]) => '  • ' + k.padEnd(18) + ' ' + detail) : [p.dim('  Nothing is ready to deploy.')]),
       ...(value.skipped || []).map(s => warn + (s.name || s.kind) + ' · ' + s.reason),
       ...(value.permissionWarning ? [warn + value.permissionWarning] : []), ...(value.reviewWarning ? [warn + value.reviewWarning] : []),
-      ...(rows.length ? ['', 'Plan  ' + value.planId, ...next('scratch deploy ' + value.key + only + ' --plan=' + value.planId + ' --yes').slice(1)] : [])].join('\n');
+      ...(rows.length ? ['', 'Plan  ' + value.planId, ...next('scratchspace deploy ' + value.key + only + ' --plan=' + value.planId + ' --yes').slice(1)] : [])].join('\n');
   }
   if (command === 'destroy') return ok + 'Moved ' + (key || value.removed || value.deleted) + ' to Jira trash.' +
     (value.retained ? '\n' + warn + value.retained + ' Jira resources could not be removed. Check the project settings.' : '');
@@ -109,22 +105,22 @@ export function render(args, value, { color = false, site, now = Date.now() } = 
       ...(value.repositories !== undefined ? ['  Repositories  ' + value.repositories + ' connected'] : []),
       ...(value.environment ? ['  Tools         ' + value.tools + ' exposed · ' + value.environment] : []),
       ...(value.missing?.length ? [warn + 'Not exposed by the site admin: ' + value.missing.map(t => 'space-' + t).join(', ')] : []),
-      ...(command === 'login' ? next('scratch list') : [])].join('\n');
+      ...(command === 'login' ? next('scratchspace list') : [])].join('\n');
   }
   if (command === 'doctor') return [...value.checks.flatMap(c => [(c.ok === true ? ok : c.ok === false ? p.red('✗ ') : p.dim('– ')) +
       c.name.padEnd(13) + ' ' + c.detail, ...(c.hint ? ['    ' + p.dim(c.hint)] : [])]),
     '', value.failed ? p.red('Some checks failed.') : value.checks.some(c => c.ok === null) ?
-      p.yellow('Sign in to finish the checks: scratch login') : p.green('Ready.')].join('\n');
+      p.yellow('Sign in to finish the checks: scratchspace login') : p.green('Ready.')].join('\n');
   if (command === 'inspect' && value.available) return [p.bold(value.key) + '  ' + value.status,
     ...(value.available.length ? table(['TRANSITION', 'TO'], value.available.map(t => [t.id, t.to])) : [p.dim('No transitions available.')])].join('\n');
   if (command === 'scan' && value.rules) return value.rules.length ? table(['RULE', 'STATE'], value.rules.map(r => [r.name, r.state])).join('\n') :
     'No Automation rules are scoped only to this project.';
   if (value?.spaceId && value.key) {
     const deployed = command === 'deploy' && value.deployed;
-    const hint = { quick: 'scratch change ' + value.key + ' on --yes', create: 'scratch report ' + value.key, resume: 'scratch report ' + value.key,
-      change: value.changed ? 'scratch test ' + value.key + ' --yes' : null, apply: 'scratch test ' + value.key + ' --yes',
-      test: 'scratch compare ' + value.key + ', then scratch deploy ' + value.key,
-      deploy: deployed && 'check ' + deployed.source + ' in Jira, then scratch destroy ' + value.key + ' --yes' }[command];
+    const hint = { quick: 'scratchspace change ' + value.key + ' on --yes', create: 'scratchspace report ' + value.key, resume: 'scratchspace report ' + value.key,
+      change: value.changed ? 'scratchspace test ' + value.key + ' --yes' : null, apply: 'scratchspace test ' + value.key + ' --yes',
+      test: 'scratchspace compare ' + value.key + ', then scratchspace deploy ' + value.key,
+      deploy: deployed && 'check ' + deployed.source + ' in Jira, then scratchspace destroy ' + value.key + ' --yes' }[command];
     return [(value.status === 'ready' ? ok : '') + headline(value), ...review(value),
       ...(deployed ? [ok + 'Deployed to ' + deployed.source + ' · ' + (deployed.parts.join(', ') || 'no settings'),
         ...(deployed.rejected || []).map(r => warn + 'Jira refused ' + r.name + '. It is unchanged.')] : []),
@@ -138,22 +134,21 @@ export function render(args, value, { color = false, site, now = Date.now() } = 
 export function completion(shell, commands) {
   const words = commands.join(' ');
   const flags = '--yes --json --preview --details --help --version';
-  if (shell === 'bash') return `_scratch() {
+  if (shell === 'bash') return `_scratchspace() {
   local cur=\${COMP_WORDS[COMP_CWORD]}
   if [ "$COMP_CWORD" -eq 1 ]; then COMPREPLY=($(compgen -W "${words}" -- "$cur"))
   elif [[ $cur == -* ]]; then COMPREPLY=($(compgen -W "${flags}" -- "$cur"))
   else COMPREPLY=($(compgen -f -- "$cur")); fi
 }
-complete -F _scratch scratch scratchspace`;
-  if (shell === 'zsh') return `#compdef scratch scratchspace
-_scratch() {
+complete -F _scratchspace scratchspace`;
+  if (shell === 'zsh') return `#compdef scratchspace
+_scratchspace() {
   if (( CURRENT == 2 )); then compadd ${words}
   elif [[ $words[CURRENT] == -* ]]; then compadd -- ${flags}
   else _files; fi
 }
-compdef _scratch scratch scratchspace`;
-  if (shell === 'fish') return ['scratch', 'scratchspace'].map(name =>
-    `complete -c ${name} -n __fish_use_subcommand -f -a "${words}"\n` +
-    flags.split(' ').map(f => `complete -c ${name} -l ${f.slice(2)}`).join('\n')).join('\n');
-  throw Error('Choose bash, zsh or fish. For example: scratch completion zsh > ~/.zsh/_scratch');
+compdef _scratchspace scratchspace`;
+  if (shell === 'fish') return `complete -c scratchspace -n __fish_use_subcommand -f -a "${words}"\n` +
+    flags.split(' ').map(f => `complete -c scratchspace -l ${f.slice(2)}`).join('\n');
+  throw Error('Choose bash, zsh or fish. For example: scratchspace completion zsh > ~/.zsh/_scratchspace');
 }

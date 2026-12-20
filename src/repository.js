@@ -3,6 +3,14 @@
 export const providers = { bitbucket:'Bitbucket', github:'GitHub' };
 // Two plain path segments. A dot segment could redirect an API path.
 export const repositoryName = /^(?!\.+\/)[\w.-]+\/(?!\.+$)[\w.-]+$/;
+// Store the relative path used by the API, even when copied from a clone
+// address. The caller still validates both segments before making a request.
+export function repositoryPath(provider, input) {
+  if (typeof input !== 'string') return '';
+  const host = provider === 'bitbucket' ? /^(?:https:\/\/)?bitbucket\.(?:org|com)\//i : /^(?:https:\/\/)?github\.com\//i;
+  return input.trim().replace(host, '').replace(/^\/|\/$/g, '').replace(/\.git$/i, '');
+}
+export const bitbucketPathHint = 'Enter the path after bitbucket.org/, such as acme/team-config.';
 export const scratchBranch = /^scratch\/[A-Z0-9-]+-[a-f0-9]+$/;
 const web = { bitbucket:'https://bitbucket.org/', github:'https://github.com/' };
 

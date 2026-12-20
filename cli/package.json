@@ -1,5 +1,5 @@
 {
-  "name": "scratchspace-cli",
+  "name": "scratchspace",
   "version": "0.3.0",
   "description": "Terminal and agent client for ScratchSpace: mirror a Jira project, test changes in isolation and deploy only what passed.",
   "keywords": [
@@ -15,8 +15,7 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "scratch": "dist/scratch.mjs",
-    "scratchspace": "dist/scratch.mjs"
+    "scratchspace": "dist/scratchspace.mjs"
   },
   "files": [
     "dist/"
