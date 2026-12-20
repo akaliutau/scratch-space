@@ -1,9 +1,13 @@
 ui/dist/
 test-results/
 .env*
+.env
+*.pem
+*notes*
 .forge/
 cli/dist/
 cli/*.tgz
+node_modules/
 LIVE-TESTS.md
 PUBLISH.md
 WALKTHROUGH.md
