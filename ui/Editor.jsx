@@ -167,7 +167,7 @@ export function Editor({ initial, model, repositoryVersion, cancel, open, saved,
   catch (e) { parsed = null; invalid = e.message; }
   const existing = model.definitions.find(s => s.name === parsed?.name);
   const identical = existing && existing.definition === printDefinition(parsed);
-  const unchanged = identical && !plan?.linked;
+  const unchanged = identical && !(parsed?.mirror && plan?.linked);
 
   useEffect(() => {
     if (mirror && !projects) call('projects').then(setProjects).catch(e => projectFailed(e.message));

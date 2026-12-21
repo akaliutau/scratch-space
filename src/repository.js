@@ -23,13 +23,16 @@ export const pullRequestUrl = (provider, repo, branch) => provider === 'bitbucke
 // GitHub pre-fills the token form except the repository, which the admin picks.
 const githubToken = owner => new URLSearchParams({ name:'ScratchSpace', description:'Commits saved ScratchSpace configurations',
   ...(owner && { target_name:owner }), expires_in:'90', contents:'write' });
-export const tokenPage = (provider, repo) => provider === 'bitbucket'
-  ? web.bitbucket + repo + '/admin/access-tokens'
-  : web.github + 'settings/personal-access-tokens/new?' + githubToken(repositoryName.test(repo || '') && repo.split('/')[0]);
+export function tokenPage(provider, repo) {
+  const name = repositoryPath(provider,repo);
+  const valid = repositoryName.test(name);
+  if (provider === 'bitbucket') return web.bitbucket + (valid ? name + '/admin/access-tokens' : 'dashboard/repositories');
+  return web.github + 'settings/personal-access-tokens/new?' + githubToken(valid && name.split('/')[0]);
+}
 
 const name = '(?!\\.+/)[\\w.-]+/(?!\\.+/)[\\w.-]+', branch = 'scratch/[A-Z0-9-]+-[a-f0-9]+';
 const pages = [
-  'https://github\\.com/(?:organizations/[\\w.-]+/)?settings/installations/\\d+',
+  'https://bitbucket\\.org/dashboard/repositories',
   'https://github\\.com/settings/personal-access-tokens/new\\?name=ScratchSpace&[\\w=&%.+-]{0,300}',
   'https://github\\.com/' + name + '/commit/[a-f0-9]{40}',
   'https://github\\.com/' + name + '/compare/main\\.\\.\\.' + branch + '\\?quick_pull=1',

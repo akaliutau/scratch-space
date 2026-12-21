@@ -75,6 +75,8 @@ try {
   const fits = async () => assert.ok(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth));
 
   await page.goto(server.resolvedUrls.local[0]);
+  await see('Run tests on a copy');
+  await see('Copy settings, metadata and selected work items into a temporary Jira project.');
   const cliText = async (...args) => {
     const result = await promisify(execFile)(process.execPath, ['cli/scratchspace.mjs','--preview', ...args],
       { env: { ...process.env, SCRATCHSPACE_PREVIEW_URL: server.resolvedUrls.local[0] } });
@@ -330,16 +332,41 @@ try {
   assert.match((await download).suggestedFilename(),/-settings.yml$/);
   await page.locator('header').getByRole('button',{name:'Spaces',exact:true}).click();
 
+  // Exercise real links without sending any browser traffic to the providers.
+  await page.context().route(/^https:\/\/(bitbucket\.org|github\.com)\//, route =>
+    route.fulfill({contentType:'text/plain',body:'Token settings'}));
+  const settings = page.getByRole('link',{name:'Open token settings',exact:true});
+  async function checkSettingsLink(url) {
+    await settings.waitFor();
+    assert.equal(await settings.getAttribute('href'),url);
+    assert.equal(await settings.getAttribute('target'),'_blank');
+    assert.ok(await settings.evaluate(link => !link.closest('label') &&
+      link.getBoundingClientRect().top >= document.getElementById('token-instructions').getBoundingClientRect().bottom &&
+      getComputedStyle(link).textDecorationLine.includes('underline')));
+    const popup = page.waitForEvent('popup');
+    await settings.click();
+    const tab = await popup;
+    await tab.waitForLoadState();
+    assert.equal(tab.url(),url);
+    await tab.close();
+  }
   await click('Repository connections');
+  await checkSettingsLink('https://bitbucket.org/dashboard/repositories');
+  assert.equal(await page.getByLabel('Authorize with').count(),0);
+  assert.equal(await page.getByText(/browser approval|OAuth consumer/i).count(),0);
   await page.getByLabel('Repository host').selectOption('github');
   assert.equal(await page.getByLabel('Jira source project').count(),0);
-  assert.equal(await page.getByLabel('Authorize with').inputValue(),'app');
+  await page.getByLabel('Private repository').fill('team/config');
+  await checkSettingsLink('https://github.com/settings/personal-access-tokens/new?name=ScratchSpace&description=Commits+saved+ScratchSpace+configurations&target_name=team&expires_in=90&contents=write');
+  await page.getByLabel('Fine-grained access token').fill('github_pat_' + 'a'.repeat(40));
   await click('Connect repository');
-  await see('GitHub · GitHub App');
+  await see('GitHub · Access token');
   await click('Disconnect');
   await button('Disconnect').waitFor({state:'hidden'});
   await page.getByLabel('Repository host').selectOption('bitbucket');
   assert.equal(await page.getByLabel('Private repository').getAttribute('placeholder'),'acme/team-config');
+  await page.getByLabel('Private repository').fill('bitbucket.org/one-atlas-xldc/test1.git');
+  await checkSettingsLink('https://bitbucket.org/one-atlas-xldc/test1/admin/access-tokens');
   await page.getByLabel('Private repository').fill('bitbucket.org/team/config.git');
   assert.ok(await button('Connect repository').isDisabled());
   await page.getByLabel('Repository access token').fill('ATATT3xFfGF0' + 'x'.repeat(30));
@@ -350,6 +377,8 @@ try {
   await see('team/config');
   await see('Bitbucket · Access token');
   assert.equal(await page.getByLabel('Repository access token').inputValue(),'');
+  await checkSettingsLink('https://bitbucket.org/team/config/admin/access-tokens');
+  assert.equal(await page.getByLabel('Authorize with').count(),0);
   await click('Done');
   const recipes = await mkdtemp(join(tmpdir(), 'scratchspace-recipe-'));
   try {
@@ -405,7 +434,47 @@ try {
   assert.equal(await status.textContent(), '');
   await stableClick(button('Create space'),'apply');
   await see('No work items yet. Create one in Jira, then refresh.');
+  const fresh = (await cli('list')).find(s => s.name === 'from-file');
+  await stableClick(button('Save'),'save');
+  await button('Committed').waitFor();
+  const linked = await cli('save',fresh.key,'--yes');
+  assert.equal(linked.sync.committed,false);
+  assert.ok(linked.sync.branch.startsWith('scratch/' + fresh.key + '-'));
+  assert.ok((await button('View commit').getAttribute('title')).includes(linked.sync.branch));
+  await click('Committed');
+  await button('Up to date').waitFor();
+  await click('Repository connections');
+  await see('Bitbucket · Access token');
+  assert.equal(await page.getByLabel('Private repository').inputValue(),'team/config');
+  await checkSettingsLink('https://bitbucket.org/team/config/admin/access-tokens');
+  await click('Disconnect');
+  await button('Disconnect').waitFor({state:'hidden'});
+  await click('Done');
+  await click('Save');
+  await button('Saved').waitFor();
+  assert.equal(await button('View commit').count(),0);
   await closeSpace();
+
+  // Jira embeds the app in a sandbox. In that case the anchor must use router.open.
+  await page.route('**/host',route => route.fulfill({contentType:'text/html',
+    body:'<iframe src="/" sandbox="allow-scripts allow-same-origin" width="1000" height="750"></iframe>'}));
+  await page.route(/forge_bridge|@forge\/bridge/,route => route.fulfill({contentType:'application/javascript',
+    body:`export const view = {theme:{enable:async () => {}}};
+      export const router = {open:async url => { window.parent.opened = url; }};
+      export const invoke = (op,input) => fetch('/__preview',{method:'POST',body:JSON.stringify({op,input})}).then(r => r.json());
+      export default {view,router,invoke};`}));
+  await page.goto(server.resolvedUrls.local[0] + 'host');
+  const frame = page.frameLocator('iframe');
+  await frame.getByRole('button',{name:'Repository connections'}).click();
+  await frame.getByLabel('Private repository').fill('https://bitbucket.org/one-atlas-xldc/test1.git');
+  const embeddedLink = frame.getByRole('link',{name:'Open token settings'});
+  await embeddedLink.click();
+  await page.waitForFunction(() => window.opened === 'https://bitbucket.org/one-atlas-xldc/test1/admin/access-tokens');
+  await frame.getByLabel('Repository host').selectOption('github');
+  await frame.getByLabel('Private repository').fill('team/config');
+  await embeddedLink.press('Enter');
+  await page.waitForFunction(() => window.opened.startsWith('https://github.com/settings/personal-access-tokens/new?') &&
+    window.opened.includes('target_name=team'));
   assert.deepEqual(errors, []);
   console.log('Browser walkthrough passed for the sample pair, repository connections, CLI, triage, lifecycle, mirrors and YAML import.');
 } finally {

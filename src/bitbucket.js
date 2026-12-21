@@ -25,6 +25,8 @@ export async function bitbucket({ repo, repoId }, send) {
     }
     if (!res.ok) {
       const detail = await res.json().catch(() => ({}));
+      if (res.status === 403 && /whitelist your IP|IP allowlist/i.test(detail.error?.message))
+        throw Error('The Bitbucket workspace blocks this IP address. Ask a workspace admin to check the IP allowlist.');
       throw Object.assign(Error('Bitbucket ' + res.status + ' ' +
         String(detail.error?.message || 'Request failed').slice(0, 230)), { status: res.status });
     }

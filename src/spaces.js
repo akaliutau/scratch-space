@@ -4,6 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { teamAccess, delegatedClient } from './access.js';
 import { reviewService } from './review.js';
 import { exportSettings } from './settings.js';
+import { projectInventory } from './resources.js';
 import { duration, parseDefinition, printDefinition, requireThat, validName, watching, resources } from './definition.js';
 import { incidents, labelEdit, ruleDecision, score } from './demo.js';
 import { providers } from './repository.js';
@@ -56,7 +57,7 @@ export function spaces({ jira, platform = jira, store, git, now = Date.now }) {
         const file = (k === 'types' ? 'work-types' : k) + '.yml';
         if (files[file] !== undefined) settings[k] = files[file];
       }
-      const value = printDefinition({source:def.mirror, savedAt:new Date(saved.created).toISOString(), settings});
+      const value = printDefinition({source:def.mirror || data.projectKey, savedAt:new Date(saved.created).toISOString(), settings});
       await payload.put(snapshotKey(user.id,name),{value,created:saved.created,sourceId:data.sourceId});
       saved.snapshot = true;
     } else await payload.delete(snapshotKey(user.id,name));
@@ -99,7 +100,7 @@ export function spaces({ jira, platform = jira, store, git, now = Date.now }) {
       steps.push(source ? 'Create a project mirroring ' + source.key : 'Create a Kanban project');
       steps.push('Schedule cleanup after ' + def.ttl);
     }
-    const link = user.admin && git && source && await git.lookup().catch(() => null);
+    const link = user.admin && git && await git.lookup().catch(() => null);
     const linked = !!link;
     if (source && !current) {
       steps.push('Copy workflows, screens, work type schemes and permissions');
@@ -108,10 +109,10 @@ export function spaces({ jira, platform = jira, store, git, now = Date.now }) {
       if (extra.length) steps.push('Copy ' + extra.map(k => ({forms:'Advanced form templates',versions:'unreleased versions'}[k] || k)).join(', '));
       warnings.push('Statuses, field definitions and work type definitions remain site-wide.');
       if (source.type === 'service_desk') warnings.push('Jira may omit a legacy portal reporting grant.');
-      if (linked) steps.push('Save commits to a private ' + providers[link.provider] + ' branch');
     } else if (source) {
       warnings.push('Legacy mirror with shared schemes. Recreate it under a new name to isolate its settings.');
     }
+    if (linked && !(source && current)) steps.push('Save commits to a private ' + providers[link.provider] + ' branch');
     if (action === 'create' || action === 'resume') {
       items = await jira.pick(def.seed, source);
       if (def.seed) {
@@ -169,7 +170,7 @@ export function spaces({ jira, platform = jira, store, git, now = Date.now }) {
         const marker = '[scratchspace:' + randomUUID() + ']';
         const id = await jira.create({ name: def.name, owner: user.id, key, marker, source });
         s = {
-          id, key, marker, owner: user.id, def, source, created: now(), expires: now() + duration(def.ttl),
+          id, key, marker, uid:randomUUID(), owner: user.id, def, source, created: now(), expires: now() + duration(def.ttl),
           expected: items.length, ids: [], status: items.length ? 'pending' : 'ready', planId, seedHash: hash(items),
         };
         try { await store.put(storageKey, s); }
@@ -199,18 +200,48 @@ export function spaces({ jira, platform = jira, store, git, now = Date.now }) {
     });
   }
 
-  async function report(s) {
+  function standaloneView(s, link) {
+    return { ...view(s), linked:!!link, repository:link?.repo, provider:link?.provider, sync:link ? s.sync : undefined };
+  }
+
+  async function saveStandalone(user, s, storageKey) {
+    requireThat(!s.source && !s.def.mirror, 'Create an isolated copy before saving a legacy mirror.');
+    requireThat(s.status === 'ready', 'Finish setup before saving.');
+    requireThat(s.expires > now(), 'This space expired. Extend it first.');
+    const project = await jira.verify(s);
+    const type = project.projectTypeKey || 'software';
+    const [data, inventory] = await Promise.all([
+      jira.settings.read(s), projectInventory(jira.resources, s, s.def, type),
+    ]);
+    Object.assign(data, {resources:inventory, projectType:type, projectKey:s.key, sourceId:s.id});
+    await saveRecipe(user, s.def, data);
+    const persist = () => store.put(storageKey, s);
+    try {
+      const link = git && await git.lookup();
+      if (link) {
+        s.uid ||= randomUUID();
+        s.sync = await git.save(s, data, persist);
+      } else delete s.sync;
+      await persist();
+      return standaloneView(s, link);
+    } catch (error) {
+      throw Error('Saved locally. Repository sync failed. ' + error.message);
+    }
+  }
+
+  async function report(s, authorized = true) {
     await jira.verify(s);
-    const [items, checks] = await Promise.all([
+    const [items, checks, link] = await Promise.all([
       jira.readItems(s),
       Promise.all((s.def.checks || []).map(async check => {
         try { return await jira.check(s, check); }
         catch (e) { return { ...check, pass: false, error: e.message }; }
       })),
+      authorized && !s.source && git && git.lookup().catch(() => null),
     ]);
     const demo = s.def.seed?.scenario && s.status === 'ready' ? score(items) : null;
     return {
-      space: view(s), at: now(), checks, items: demo?.rows || items,
+      space: { ...standaloneView(s, link), canManage:authorized }, at: now(), checks, items: demo?.rows || items,
       demo: demo && { correct: demo.correct, decided: demo.decided, total: demo.total, pass: demo.pass },
     };
   }
@@ -302,10 +333,11 @@ export function spaces({ jira, platform = jira, store, git, now = Date.now }) {
         admin(user);
         requireThat(git, 'Repository connections are unavailable.');
         const { repo, provider, token } = input;
-        await store.lock('repository', () => git.connect(repo === null ? null : { repo,provider,token }));
+        await store.lock('repository', () => git.connect(repo === null ? null : {repo,provider,token}));
         return git.connections();
       }
       case 'save': {
+        if (input.spaceId !== undefined) break;
         const def = parseDefinition(input.definition);
         const saved = await saveRecipe(user, def);
         if (git && input.linked && def.mirror) {
@@ -331,7 +363,7 @@ export function spaces({ jira, platform = jira, store, git, now = Date.now }) {
       case 'snapshot': {
         const snapshot = await payload.get(snapshotKey(user.id,input.name));
         const saved = await store.get(savedKey(user.id,input.name));
-        requireThat(saved?.snapshot && saved.created === snapshot?.created, 'Save this mirror again to refresh its configuration.');
+        requireThat(saved?.snapshot && saved.created === snapshot?.created, 'Save this space again to refresh its configuration.');
         if (!user.admin) {
           const source = parseDefinition(saved.definition).mirror;
           requireThat(source && await teams.role(user,{key:source,id:snapshot.sourceId}), 'Source access required.');
@@ -365,7 +397,7 @@ export function spaces({ jira, platform = jira, store, git, now = Date.now }) {
         await jira.verify(s);
         return { space: safe, items: await jira.readItems(s), checks: [], at: now() };
       }
-      return operation === 'get' ? view(s) : report(s);
+      return operation === 'get' ? view(s) : report(s, user.admin);
     }
     admin(user);
     return store.lock(storageKey, async () => {
@@ -374,6 +406,9 @@ export function spaces({ jira, platform = jira, store, git, now = Date.now }) {
       requireThat((s.owner === user.id || operation === 'extend') && (!input.spaceId || input.spaceId === s.id),
         'Only the creator can change this space.');
       switch (operation) {
+        case 'save':
+          requireThat(input.spaceId === s.id, 'Space ID changed. Refresh your spaces.');
+          return saveStandalone(user, s, storageKey);
         case 'triage': return triage(s, input);
         case 'extend': {
           await jira.verify(s);

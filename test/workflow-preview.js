@@ -97,7 +97,7 @@ export function workflowPreview(jira, projects) {
   };
   jira.settings = {
     async read(p, prior) {
-      const associations = {...project(p.id).source.schemes,...prior};
+      const associations = {workflowScheme:'original',...project(p.id).source?.schemes,...prior};
       const ws = associations.workflowScheme === 'original' ? defaults : schemes.get(associations.workflowScheme);
       const workflowMap = { default:ws.defaultWorkflow.id };
       for (const g of ws.workflowsForIssueTypes) for (const t of g.issueTypeIds) workflowMap[t] = g.workflow.id;

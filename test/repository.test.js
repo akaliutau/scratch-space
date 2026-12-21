@@ -10,6 +10,7 @@ import { spaces } from '../src/spaces.js';
 import { commitUrl, pullRequestUrl, tokenPage, tokenProblem, trustedPage } from '../src/repository.js';
 import { memory } from './store.js';
 import { simulatedJira } from './preview.js';
+import { cliClient } from './cli-client.js';
 
 const sha = text => createHash('sha1').update(text).digest('hex');
 const tokens = { bitbucket:'ATCTT3xFfGN0' + 'b'.repeat(40), github:'github_pat_' + 'a'.repeat(40) };
@@ -233,28 +234,23 @@ test('a revoked token and a swapped repository stop a save with a clear reason',
   await assert.rejects(git.save(mirror(), null, async () => {}), /access token is missing/);
 });
 
-test('the operator GitHub App requires a site connection before using an old project repository', async () => {
+test('site connections require a token and never reuse old operator or browser credentials', async () => {
   const store = memory();
-  const installed = { repoId: 23, repo: 'team/app', installationId: 2, head: async () => 'base' };
-  const client = async link => link.discover ? { repositories: [installed.repo] } : installed;
-  const git = gitSync({ store, app: { installationId: 2 }, client });
-  await store.put('github:10001', { projectId: '10001', projectKey: 'PLAT', installationId: 2, repo: 'team/app', repoId: 23 });
-  assert.equal(await git.lookup(), null, 'An old project token must not become site-wide.');
-  await git.connect({ repo: 'team/app' });
-  assert.deepEqual([(await git.lookup()).provider, (await git.lookup()).auth], ['github', 'app']);
-  const listed = await git.connections();
-  assert.deepEqual([listed.links[0].auth, listed.app.repositories], ['app', ['team/app']]);
-  await assert.rejects(git.connect({ provider: 'bitbucket', repo: 'team/app' }), /Enter an access token/);
-  await git.connect({ repo: 'team/app' });
-  assert.equal((await git.lookup()).installationId, 2);
-  // Another site has no operator app. Its stale record is ignored, never an error.
-  const elsewhere = gitSync({ store, client });
-  assert.equal(await elsewhere.lookup(), null);
-  assert.deepEqual(await elsewhere.connections(), { links: [], app: null });
-  await assert.rejects(gitSync({ store, app: { installationId: 3 }, client }).lookup(), /Reconnect/);
+  const git = gitSync({store,client:host().client});
+  await store.put('github:10001',{projectId:'10001',repo:'team/old'});
+  assert.equal(await git.lookup(),null);
+  for (const [provider,auth] of [['github','app'],['bitbucket','oauth']]) {
+    const input = {provider,repo:'team/config'};
+    await store.put('repository',{...input,auth,tokenKey:'old-token'});
+    assert.equal(await git.lookup(),null);
+    assert.deepEqual(await git.connections(),{links:[]});
+    await assert.rejects(git.connect({...input,approval:'stale'}),/Enter an access token/);
+    await git.connect({...input,token:tokens[provider]});
+    assert.equal((await git.lookup()).auth,'token');
+  }
 });
 
-test('the browser opens only commit, pull request and token pages of a validated repository', () => {
+test('the browser validates repository, commit and token settings links', () => {
   const branch = 'scratch/PLAT-12-a1b2c3d4';
   assert.equal(commitUrl('bitbucket', 'team/config', 'a'.repeat(40)), 'https://bitbucket.org/team/config/commits/' + 'a'.repeat(40));
   assert.equal(commitUrl('github', 'team/config', 'a'.repeat(40)), 'https://github.com/team/config/commit/' + 'a'.repeat(40));
@@ -265,7 +261,14 @@ test('the browser opens only commit, pull request and token pages of a validated
   assert.ok(trustedPage(tokenPage('github', '')), 'The form opens before a repository is entered.');
   assert.ok(!trustedPage('https://github.com/settings/personal-access-tokens/new?name=ScratchSpace&x=<script>'));
   for (const provider of ['bitbucket', 'github']) assert.ok(trustedPage(tokenPage(provider, 'team/config')));
-  assert.ok(trustedPage('https://github.com/organizations/team/settings/installations/45'));
+  assert.equal(tokenPage('bitbucket','https://bitbucket.org/one-atlas-xldc/test1.git'),
+    'https://bitbucket.org/one-atlas-xldc/test1/admin/access-tokens');
+  for (const invalid of ['', 'bad', '../bad', 'https://other.example/team/config']) {
+    assert.equal(tokenPage('bitbucket',invalid),'https://bitbucket.org/dashboard/repositories');
+    assert.ok(trustedPage(tokenPage('bitbucket',invalid)));
+  }
+  assert.ok(!trustedPage('https://github.com/organizations/team/settings/installations/45'));
+  assert.ok(!trustedPage('https://bitbucket.org/site/oauth2/authorize?client_id=example'));
   for (const url of ['https://github.com/team/config/commit/abc', 'https://evil.example/team/config/commits/' + 'a'.repeat(40),
     'https://bitbucket.org/team/config/pull-requests/new?source=main&t=1', 'https://github.com/team/config/compare/main...other?quick_pull=1',
     'https://bitbucket.org/team/config/commits/' + 'a'.repeat(40) + '?x=javascript:1', 'javascript:alert(1)', undefined])
@@ -287,7 +290,7 @@ test('a Jira admin connects Bitbucket, the plan and report name it and agents re
   site.jira.source = () => assert.fail('Connection must not look up a Jira project');
   const listed = await run('connect', input);
   site.jira.source = original;
-  assert.deepEqual([listed.links[0].provider, listed.links[0].repo, listed.app], ['bitbucket', 'team/config', null]);
+  assert.deepEqual([listed.links[0].provider, listed.links[0].repo], ['bitbucket', 'team/config']);
   assert.ok(!JSON.stringify(listed).includes(tokens.bitbucket));
   const plan = await run('plan', { definition: 'name: isolated\nmirror: PLAT\nseed: {jql: key = PLAT-12, limit: 1}' });
   assert.deepEqual([plan.linked, plan.provider], [true, 'bitbucket']);
@@ -303,4 +306,57 @@ test('a Jira admin connects Bitbucket, the plan and report name it and agents re
   assert.match(server.commits.get(saved.sync.sha).get('projects/plat/workflows.yml'), /statuses|transitions/);
   assert.deepEqual((await run('connect', { repo: null })).links, []);
   assert.equal((await call('save')).sync, undefined);
+});
+
+test('standalone Kanban Save keeps a private snapshot and reuses its own branch through the CLI', async () => {
+  const site = simulatedJira(), store = memory(), server = host();
+  const git = gitSync({store, client:server.client});
+  const {run} = spaces({...site,store,git});
+  const cli = cliClient(run);
+  const row = await run('apply',await run('plan',{definition:'name: blank\nseed: {items: [{summary: private-text}]}'}));
+  const target = {spaceId:row.spaceId,key:row.key};
+  const [old] = await store.list('space:');
+  delete old.uid; // created before standalone saves
+  const recordKey = 'space:' + createHash('sha256').update(JSON.stringify(old.owner)).digest('hex').slice(0,24) + ':' + row.name;
+  await store.put(recordKey,old);
+  const local = await cli('save',row.key,'--yes');
+  assert.equal(local.sync,undefined);
+  assert.equal(local.definition,undefined);
+  const {yaml} = await run('snapshot',{name:row.name});
+  assert.ok(yaml.includes('source: ' + row.key) && yaml.includes('workflows:') && yaml.includes('features:'));
+  await run('connect',{provider:'bitbucket',repo:'team/config',token:tokens.bitbucket});
+  const saved = await run('save',target);
+  assert.ok(saved.sync.committed);
+  assert.match(saved.sync.branch,new RegExp('^scratch/' + row.key + '-[a-f0-9]{8}$'));
+  const files = server.commits.get(saved.sync.sha);
+  const path = row.key.toLowerCase();
+  assert.match(files.get('projects/' + path + '/workflows.yml'),/transitions/);
+  assert.doesNotMatch(files.get('scenarios/' + path + '/blank.yml'),/mirror:/);
+  assert.doesNotMatch(JSON.stringify([...files]),/private-text/);
+  const repeat = await cli('save',row.key,'--yes');
+  assert.equal(repeat.sync.committed,false);
+  assert.equal(repeat.sync.sha,saved.sync.sha);
+  assert.equal(repeat.sync.repo,undefined);
+  site.jira.resources.list = async (_,kind) => kind === 'components' ? [{name:'New component',body:{},hash:'v1'}] : [];
+  const next = await cli('save',row.key,'--yes');
+  assert.equal(next.sync.branch,saved.sync.branch);
+  assert.notEqual(next.sync.sha,saved.sync.sha);
+  assert.match(server.commits.get(next.sync.sha).get('projects/' + path + '/components.yml'),/New component/);
+  assert.equal((await run('report',target)).space.sync.sha,next.sync.sha);
+  const second = await run('apply',await run('plan',{definition:'name: second'}));
+  assert.notEqual((await cli('save',second.key,'--yes')).sync.branch,next.sync.branch);
+  await assert.rejects(run('save',{...target,key:second.key}),/no longer matches/);
+  site.user.id = 'other';
+  await assert.rejects(cli('save',row.key,'--yes'),/Only the creator/);
+  assert.equal((await run('report',target)).space.sync,undefined);
+  site.user.id = old.owner;
+  site.user.admin = false;
+  await assert.rejects(run('save',target),/Administer Jira/);
+  site.user.admin = true;
+  await store.put(recordKey,{...old,status:'pending'});
+  await assert.rejects(run('save',target),/Finish setup/);
+  await store.put(recordKey,{...old,expires:1});
+  await assert.rejects(run('save',target),/expired/);
+  await store.put(recordKey,{...old,source:{key:'OLD'}});
+  await assert.rejects(run('save',target),/legacy mirror/);
 });

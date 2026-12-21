@@ -1,0 +1,47 @@
+[pause] [pause] [pause]
+
+ Software development is a race against time, but quality still matters. Scratch Space was designed to quickly create a lightweight disposable playgrounds in Atlassian, where one can test new workflows, bot automation, or new Atlassian apps. [pause] 
+
+ After installing Scratch Space, we may need to adjust a few default settings to enable M C P integration, since Atlassian often disables them. [pause] In order to do that go to admin console, find Scratch Space in the list of installed apps, then go to the Details tab. [pause] Select Allow M C P-compatible applications to use this app’s tools. [pause] This lets those applications act on the user’s behalf and perform any action Scratch Space supports. [long pause] Okay, it’s enabled.
+
+We go back to the landing page. Next, we choose Create space. [pause]On the details page, we can choose a data source, set the time to live, or T T L, and adjust other settings. Let’s call it test dash space and choose an existing Jira project. [pause] We choose Platform Development. We’ll use a simple J Q L query to copy items. [pause] For this demo, let select three items from that project.
+
+We all make mistakes, and so do AI agents. That’s why ScratchSpace makes a deep copy of each resource we select. [pause] This keeps our experiments isolated from the original project. We can safely test new workflows, complex bot automations which may modify data, or new Atlassian apps.[pause] If something goes wrong, the original project stays intact. [pause] Scratch spaces are lightweight, so they take less time to create than full sandboxes. For example, this space will be ready in just 20 seconds. Finalizing stage, and ...
+
+Okay, it’s ready. Our configurations, changes, and data all stay in Atlassian, which helps keep them safe. We can also save the configuration (or definition) of this scratch space as a simple YAML file. The raw text is readable on the Definitions tab.
+
+Our scratch space looks like a regular Atlassian space, but we choose when it expires.
+
+We also have the option to share this configuration with our team. There are several options to do that. The quickest one is to use Save button. [pause] Click Save, and we’re done. 
+
+We can reuse a saved configuration to create new scratch spaces without repeating the setup.[pause]
+
+For long-term storage, we can use other Atlassian products, such as Bitbucket, or 3rd party providers, such as GitHub.[pause]
+
+  For example, in this demo let’s set up an integration with Bitbucket. [short pause] We’ll enter the repository name, specify the default branch, and set a few other options. [pause] All these can be just copied from the repository page. [pause] Then we’ll create the repository. [pause]The procedure is straightforward and we are not giving the accent on this.[pause]
+
+Back in Scratch Space, we can choose between GitHub and Bitbucket. Let’s select Bitbucket and enter the name of the repository we just created. [pause] Next, we need an access token. In Bitbucket, open the repository settings and select Access tokens. [pause] When we create the token, we need to give it write access. That lets Scratch Space save configurations to the repository. [long pause] With Git, we can easily manage configurations for a large number of scratch spaces, and this provides scalability for Scratch Space app. [pause] Configuring the Scratch Space to work with GitHub can be done in a similar manner, we will need to generate access token with write permissions and copy it into Scratch Space connection dialog. [pause] Access tokens are stored in a secure vault on Atlassian side. Okay, everything looks good, lets connect. [pause] 
+
+But this is not all. These days, almost all code is written by AI agents, so we made sure that agentic AI is fully supported, both via Rovo ecosystem and M C P, and with AI tools such as Claude or Codex.  [pause] 
+
+Meet the ScratchSpace C L I. It gives you all the features of the U I, right in your terminal. You install and authorize it just like Atlassian’s Forge C L I. Your AI agents can test their code on real data and run many tests in parallel.
+
+ScratchSpace also supports Rovo and M C P, along with your own AI coding agents, like Claude.
+
+And that is in the nutshell how Scratch Space works! With ScratchSpace, one can test faster, break nothing, and ship with confidence.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

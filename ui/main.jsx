@@ -43,8 +43,8 @@ function Empty({ start, help, sample, isolation }) {
       <Diagram/>
       <div className="intro">
         <div className="eyebrow"><Layers/> Project mirror</div>
-        <h2>Test a change on a copy</h2>
-        <p>Copy settings and selected work items into a temporary Jira project. Try a change, check the result and keep only what works.</p>
+        <h2>Run tests on a copy</h2>
+        <p>Copy settings, metadata and selected work items into a temporary Jira project.</p>
         <div className="actions">
           <Action className="primary" onClick={() => start('mirror')}>Mirror a Jira project <ArrowRight/></Action>
           <Action className="link" onClick={isolation}>What is isolated?</Action>
@@ -133,7 +133,7 @@ function Library({ model, start, open, help, saved, remove, sample, isolation })
                 onClick={() => { setDeleting(s.name); setError(''); }}/>
             </div></td></> :
             <><td><Status space={s}/></td><td className="mono">{s.key}</td>
-              <td>{s.sourceRow ? 'Demo source' : s.source || (s.demo ? 'Incident demo' : 'Kanban')}</td><td>{s.count}</td>
+              <td>{s.sourceRow ? 'Demo source' : s.source || (s.demo ? 'Incident demo' : s.managed ? 'Restricted' : 'Standalone Kanban')}</td><td>{s.count}</td>
               <td><Expiry space={s}/></td><td>
                 <Action className="icon" icon={ChevronRight} aria-label={'Open ' + s.name} onClick={() => open(s)}/>
               </td></>}
@@ -263,7 +263,7 @@ function App() {
           sample={() => trySample(true)} open={open} saved={item => setModel(m => ({ ...m, definitions: replace(m.definitions, item) }))}/> :
         page === 'detail' && route.space.managed ? <Review key={route.space.spaceId} initial={route.space} home={() => { home(); load(); }}
           update={update} repositoryVersion={repositoryVersion} duplicate={duplicate} deleted={() => { home(); load(); }}/> :
-        page === 'detail' ? <Detail initial={route.space} home={home} update={update} start={start}
+        page === 'detail' ? <Detail key={route.space.spaceId} initial={route.space} home={home} update={update} start={start} repositoryVersion={repositoryVersion}
           deleted={() => { setModel(m => ({ ...m, spaces: m.spaces.filter(s => s.spaceId !== route.space.spaceId) })); home(); }}/> :
         <Library key={page} model={model} saved={page === 'saved'} open={open} start={start}
           sample={() => trySample(true)} isolation={() => explain(true)} help={() => setGuide('agent')} remove={name => setModel(m => ({ ...m, definitions: m.definitions.filter(s => s.name !== name) }))}/>}

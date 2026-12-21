@@ -53,8 +53,9 @@ the consent itself, remove ScratchSpace under Connected apps in your
 Atlassian account settings.
 
 Every call runs with your own Jira permissions. Repository commits use the
-site connection a Jira admin set up in the app. Save selects a branch for
-each mirror using its project or work item key. The token stays in Forge.
+site connection a Jira admin set up in the app. A ready standalone Kanban
+project uses its own key for the branch. Mirrors use the source project or
+work item key. The repository token stays in Forge.
 
 ## Commands
 

@@ -1,7 +1,5 @@
-// Two temporary Jira projects. To keep a test branch, set TEST_GITHUB=yes for the
-// operator GitHub App, TEST_GITHUB_TOKEN=yes or TEST_BITBUCKET=yes for a repository token.
+// Two temporary Jira projects. Set TEST_GITHUB_TOKEN=yes or TEST_BITBUCKET=yes to test a repository token.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { developmentSite } from './site.js';
 import { memory } from './store.js';
@@ -24,14 +22,12 @@ const provider = e.TEST_BITBUCKET === 'yes' ? 'bitbucket' : 'github';
 const token = provider === 'bitbucket' ? (e.SCRATCHSPACE_BITBUCKET_TOKEN || e.BB_TOKEN) :
   e.TEST_GITHUB_TOKEN === 'yes' ? e.SCRATCHSPACE_GITHUB_TOKEN : undefined;
 const open = (link, secret) => link.provider === 'bitbucket' ? bitbucket(link, bearer(secret, fetch)) :
-  github(secret ? { ...link, token:secret } : { ...link, clientId: e.SCRATCHSPACE_GITHUB_CLIENT_ID,
-    pem: readFileSync(new URL(e.SCRATCHSPACE_GITHUB_PRIVATE_KEY_PATH, new URL('../../',import.meta.url))) });
-const gh = (token || e.TEST_GITHUB === 'yes') && await open({ provider,
+  github({ ...link, token:secret });
+const gh = token && await open({ provider,
   repo: repositoryPath(provider, provider === 'bitbucket' ? e.SCRATCHSPACE_BITBUCKET_REPO : e.SCRATCHSPACE_GITHUB_REPO) }, token);
 const before = gh && await gh.head('main');
 source.id = await jira.create(source);
-const git = gh && gitSync({store,client:open,app:token ? null : {
-  repoId:gh.repoId,repo:gh.repo,installationId:gh.installationId}});
+const git = gh && gitSync({store,client:open});
 if (token) await git.connect({provider,repo:gh.repo,token});
 const {run} = spaces({jira,store,git});
 let row;

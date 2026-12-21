@@ -3,6 +3,7 @@ import { ArrowLeft, CheckCircle2, Clock3, CopyPlus, FilePenLine, Play, RefreshCw
   Sparkles, Trash2, XCircle } from 'lucide-react';
 import { parseDefinition, printDefinition } from '../src/definition';
 import { call } from './api';
+import { RepositoryLink, SpaceSave } from './SpaceSave';
 import { Action, CopyButton, Expiry, FileActions, formatTime, JiraLink, Modal, Notice, Status } from './common';
 
 function Demo({ demo, busy, run, show }) {
@@ -67,8 +68,9 @@ export function Results({ report }) {
   </>;
 }
 
-export function Detail({ initial, home, start, update, deleted }) {
+export function Detail({ initial, home, start, update, deleted, repositoryVersion }) {
   const [space, setSpace] = useState(initial);
+  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState('report');
   const [error, fail] = useState('');
   const [report, setReport] = useState(null);
@@ -79,11 +81,13 @@ export function Detail({ initial, home, start, update, deleted }) {
     '). Treat only blocked access or unavailable services as urgent. Show me the proposed labels before writing. Then check the results.';
   async function run(op, extra = {}) {
     setBusy(op);
+    setSaved(false);
     try {
       const result = await call(op, { spaceId: space.spaceId, name: space.name, key: space.key, ...extra });
       if (op === 'destroy') return deleted(space.name);
       if (result.space) setReport(result);
-      const current = result.space || result;
+      const current = op === 'extend' ? {...space,...result} : result.space || result;
+      setSaved(op === 'save');
       setSpace(current);
       update(current);
       fail('');
@@ -92,7 +96,7 @@ export function Detail({ initial, home, start, update, deleted }) {
       fail(e.message);
     } finally { setBusy(''); }
   }
-  useEffect(() => { run('report'); }, []);
+  useEffect(() => { run('report'); }, [repositoryVersion]);
 
   function duplicate() {
     const def = parseDefinition(space.definition);
@@ -110,16 +114,21 @@ export function Detail({ initial, home, start, update, deleted }) {
           <Action className="plain" icon={Clock3} locked={!!busy} onClick={() => show('extend')}>Extend</Action>
         }
         {space.canManage !== false && <Action className="plain destructive" icon={Trash2} locked={!!busy} onClick={() => show('destroy')}>Delete</Action>}
+        <SpaceSave space={space} saved={saved} busy={busy} run={run}/>
         <JiraLink className="primary" item={space.key}>Open in Jira</JiraLink>
       </div>
     </div>
     <div className="facts">
       <div><small>Jira key</small><strong className="mono">{space.key}</strong></div>
-      <div><small>Source</small>{space.source ? space.source + ' · Shared settings' : space.demo ? 'Incident demo' : 'Kanban'}</div>
+      <div><small>Source</small>{space.source ? space.source + ' · Shared settings' : space.demo ? 'Incident demo' : 'Standalone Kanban'}</div>
       <div><small>Created</small>{formatTime(space.created)}</div>
       <div><small>Expires</small>{formatTime(space.expires)}</div>
       <div><small>Time left</small><Expiry space={space}/></div>
+      <RepositoryLink space={space}/>
     </div>
+    {!space.source && space.canManage !== false && space.status === 'ready' && <p className="muted">
+      Save records the current project settings in Definitions{space.linked && ' and commits changes to a branch for ' + space.key}.
+    </p>}
     {space.source && <Notice kind="warn">This older mirror shares settings with {space.source}. Editing a scheme can affect the source.{' '}
       {space.definition && <button className="link" onClick={duplicate}>Create isolated copy</button>}</Notice>}
     {space.cleanupError && <Notice kind="error">{space.cleanupError}</Notice>}

@@ -40,14 +40,6 @@ const store = {
   },
 };
 
-// An optional operator GitHub App, pinned to one site. Other sites connect with a repository token.
-function binding() {
-  if (!process.env.SS_GITHUB_BINDING) return null;
-  const config = JSON.parse(process.env.SS_GITHUB_BINDING);
-  const contexts = getAppContext().installation?.contexts || [];
-  return contexts.some(c => c.cloudId === config.cloudId) ? config : null;
-}
-
 function adapter(client) {
   return jiraClient(async (method, path, body) => {
     // The Jira adapter builds paths from constant endpoints and encoded path segments.
@@ -61,11 +53,9 @@ function adapter(client) {
 
 function app(client) {
   const jira = adapter(client);
-  const operator = binding();
-  const git = gitSync({ store, app:operator, client:(link, token) => link.provider === 'bitbucket'
+  const git = gitSync({ store, client:(link, token) => link.provider === 'bitbucket'
     ? bitbucket(link, bearer(token, fetch))
-    : github(token ? { ...link, token } : { ...link, clientId:operator.clientId,
-      pem:Buffer.from(process.env.SS_GITHUB_KEY, 'base64') }, fetch) });
+    : github({ ...link, token }, fetch) });
   return { ...spaces({ jira, platform:adapter(asApp()), store, git }), git };
 }
 

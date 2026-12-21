@@ -1,0 +1,7 @@
+version: 1
+name: test-space
+ttl: 2h
+mirror: PLAT
+seed:
+  jql: issuetype = Story
+  limit: 3

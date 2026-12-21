@@ -124,7 +124,7 @@ export function render(args, value, { color = false, site, now = Date.now() } = 
     return [(value.status === 'ready' ? ok : '') + headline(value), ...review(value),
       ...(deployed ? [ok + 'Deployed to ' + deployed.source + ' · ' + (deployed.parts.join(', ') || 'no settings'),
         ...(deployed.rejected || []).map(r => warn + 'Jira refused ' + r.name + '. It is unchanged.')] : []),
-      ...(command === 'save' ? (value.sync ? commit(value.sync) : [ok + 'Saved in ScratchSpace. No repository is connected for ' + value.source + ', so nothing was committed.']) : []),
+      ...(command === 'save' ? (value.sync ? commit(value.sync) : [ok + 'Saved in ScratchSpace. No repository commit for ' + (value.source || value.key) + '.']) : []),
       ...(['quick', 'create', 'resume'].includes(command) ? link(value.key) : []),
       ...(value.error ? [p.red('✗ ') + value.error] : []), ...(hint ? next(hint) : [])].join('\n');
   }

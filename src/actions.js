@@ -37,8 +37,12 @@ export function actions(invoke) {
   const workflow = input => ['workflow','deployPlan'].includes(input.operation)
     ? invoke(input.operation, input) : { errorMessage: 'Unknown workflow query.' };
   const deploy = input => agent('deploy',input);
-  const review = input => ['change', 'test', 'resume', 'save'].includes(input.operation) &&
-    /^[a-f0-9-]{36}$/.test(input.spaceId) ? agent(input.operation, input) : { errorMessage: 'Invalid workflow command.' };
+  const review = input => {
+    if (input.operation === 'save' && typeof input.spaceId === 'string' && /^\d+$/.test(input.spaceId))
+      return agent('save', {spaceId:input.spaceId, key:input.key});
+    return ['change', 'test', 'resume', 'save'].includes(input.operation) &&
+      /^[a-f0-9-]{36}$/.test(input.spaceId) ? agent(input.operation, input) : { errorMessage: 'Invalid workflow command.' };
+  };
   const triage = ({ name, key, urgentKeys }) => invoke('triage', { name, key, urgentKeys });
   const watch = input => ['watch','scan'].includes(input.operation) && typeof input.spaceId === 'string'
     ? agent(input.operation, input) : { errorMessage:'Invalid watch request.' };

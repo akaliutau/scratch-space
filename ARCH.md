@@ -2,8 +2,8 @@
 
 A person or coding agent can try a change in a real Jira project, test
 it and discard the copy. Keeping a recipe, saving to Git and deploying
-are all optional. The [walkthrough](WALKTHROUGH.md) uses an existing
-company-managed project and a real work item.
+are all optional. The [walkthrough](README.md#try-it-with-three-work-items)
+uses a company-managed project and three work items.
 
 ## One service for Jira and agents
 
@@ -105,7 +105,7 @@ Show source drift even when it prevents deployment. Distinguish changes
 in the copy, source or both, equal current values, unknown older baselines
 and unavailable categories. Never infer update pairs from names. Compare
 schemes as units, including dependent transition screens, and resources
-individually. See [the supported settings](CONFIGURATION.md). Keep rule
+individually. See [the supported settings](docs/reference.md#supported-settings). Keep rule
 parameters, permission principals, template responses and credentials out
 of the comparison. Some private differences have only a change marker.
 
@@ -158,7 +158,7 @@ Jira can retain schemes referenced by trashed projects.
 
 ## External clients and repositories
 
-Enable only the [MCP actions](README.md#rovo-and-mcp) required for a task.
+Enable only the [MCP actions](docs/reference.md#agent-tools) required for a task.
 A client can plan, create, resume, change, exercise, inspect and dispose of
 a mirror with Git, site status creation and deployment tools disabled.
 `space-exercise` validates seed membership, marker, project, starting
@@ -181,14 +181,17 @@ or cleanup. The copy still has to pass scheme verification before seeding.
 An explicit Jira feature refusal is recorded separately after checking the
 unchanged destination. Only verified writes enter the recovery point.
 
-An admin can connect the Jira site to one private Bitbucket or GitHub
-repository with a repository-scoped access token, or on one pinned site
-through an operator GitHub App. Save keeps a native summary first and
-commits changes to the mirror’s branch when a repository is connected.
-Save derives the branch from the work item or source key and the mirror ID. The token
-lives in Forge secret storage and only the backend uses it, so Rovo, MCP
-clients and the CLI commit without holding a credential. Bitbucket commits
-use the form-encoded `src` endpoint with the previous head as `parents`;
+A Jira admin connects one private repository with a Bitbucket repository
+token or a fine-grained GitHub token. Forge stores the token in secret
+storage and rechecks the repository ID on each save. The CLI and agents
+use the site connection without receiving its token.
+
+Save keeps a native summary first and commits changes to the space's branch
+when a repository is connected. Standalone projects keep their numeric Jira
+IDs for CLI operations. Their branches use the generated project key and a
+stable suffix assigned on creation or first Git save for earlier projects.
+Mirrors use the work item or source key and the mirror ID. Bitbucket commits
+use the form-encoded `src` endpoint with the previous head as `parents`.
 GitHub commits use `createCommitOnBranch` with `expectedHeadOid`. Both reject
 a branch that moved since it was read. There are no pull requests, merge
 hooks or Git-triggered deployments. The manifest declares backend access to

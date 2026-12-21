@@ -31,9 +31,12 @@ const send = bearer(token, request);
 const remote = await bitbucket({repo:path}, send);
 const main = await remote.head('main');
 assert.ok(main);
-for (const item of ['PLAT-12', 'OPS-3']) {
-  const space = await cli('quick', item, '--yes');
-  const branch = 'scratch/' + item + '-' + space.spaceId.slice(0,8);
+for (const item of ['PLAT-12', 'OPS-3', null]) {
+  const space = item ? await cli('quick', item, '--yes') :
+    await run('apply',await run('plan',{definition:'name: kanban-test'}));
+  const record = async () => item ? store.get('review:' + space.spaceId) :
+    (await store.list('space:')).find(s => s.id === space.spaceId);
+  const branch = 'scratch/' + (item || space.key) + '-' + (await record()).uid.slice(0,8);
   assert.ok(scratchBranch.test(branch));
   assert.equal(await remote.head(branch), undefined);
   console.log('Testing', branch);
@@ -44,13 +47,13 @@ for (const item of ['PLAT-12', 'OPS-3']) {
     assert.equal(saved.branch, branch);
     assert.equal(saved.committed, true);
     assert.equal(await remote.head(branch), saved.sha);
-    assert.ok(await remote.read(saved.sha, 'projects/' + space.source.toLowerCase() + '/workflows.yml'));
+    assert.ok(await remote.read(saved.sha, 'projects/' + (space.source || space.key).toLowerCase() + '/workflows.yml'));
     const again = (await cli('save', space.key, '--yes')).sync;
     assert.deepEqual([again.branch, again.sha, again.committed], [branch, saved.sha, false]);
     console.log('Verified Save and CLI save', path, branch, saved.sha);
   } finally {
     // Only remove a branch created by this test, at its last verified head.
-    const { git: receipt } = await store.get('review:' + space.spaceId);
+    const { git: receipt } = await record();
     if (receipt?.ready && receipt.name === branch && await remote.head(branch) === receipt.head) {
       const result = await send('/2.0/repositories/' + path + '/refs/branches/' + branch,
         { method:'DELETE', redirect:'error' });

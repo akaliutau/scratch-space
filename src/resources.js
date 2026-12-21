@@ -162,7 +162,8 @@ export function resourceChanges(kind, links, source, copy) {
   return {changes,skipped};
 }
 
-const selected = s => resources.filter(k => watching(s.def,s.source.type).includes(k));
+const resourceKinds = (def,type) => resources.filter(k => watching(def,type).includes(k));
+const selected = s => resourceKinds(s.def,s.source.type);
 export const nextResource = s => selected(s).find(k => !s.prepared?.includes(k));
 
 // The catalog holds identity pairs and hashes. Designs live only in Jira.
@@ -327,28 +328,7 @@ export function catalog(client,persist) {
     return {changes, skipped:groups.flatMap(g => g.skipped)};
   }
 
-  async function inventory(s,onSurvey) {
-    const entries = await Promise.all(selected(s).map(async kind => {
-      let rows;
-      try { rows = await client.list(s.copy,kind); }
-      catch (error) {
-        if ([403,404].includes(error.status)) return [kind,null];
-        throw error;
-      }
-      if (kind === 'forms' && rows.some(isSurvey)) onSurvey?.();
-      return [kind,templates(kind,rows).map(row => {
-        const warning = s.copyWarnings?.find(w => w.kind === kind && w.copyIds.includes(row.id));
-        return warning ? {...row,blocked:warning.reason} : row;
-      }).map(({name,hash,body,published,blocked}) => ({
-        name,hash,...(blocked && {excluded:blocked}),
-        ...(kind === 'versions' && {startDate:body.startDate,releaseDate:body.releaseDate}),
-        ...(kind === 'components' && {assigneeType:body.assigneeType}),
-        ...(kind === 'forms' && {published}),
-        ...(kind === 'features' && {state:body.state}),
-      })).sort((a,b) => a.name.localeCompare(b.name))];
-    }));
-    return Object.fromEntries(entries);
-  }
+  const inventory = (s,onSurvey) => projectInventory(client,s.copy,s.def,s.source.type,s.copyWarnings,onSurvey);
 
   async function apply(s,change) {
     const { kind, id, sourceId, hash, name } = change;
@@ -399,4 +379,27 @@ export function catalog(client,persist) {
     delete r.writing;
   }
   return {prepare,plan,inventory,apply,startFeatures};
+}
+
+export async function projectInventory(client,project,def,type,copyWarnings,onSurvey) {
+  const entries = await Promise.all(resourceKinds(def,type).map(async kind => {
+    let rows;
+    try { rows = await client.list(project,kind); }
+    catch (error) {
+      if ([403,404].includes(error.status)) return [kind,null];
+      throw error;
+    }
+    if (kind === 'forms' && rows.some(isSurvey)) onSurvey?.();
+    return [kind,templates(kind,rows).map(row => {
+      const warning = copyWarnings?.find(w => w.kind === kind && w.copyIds.includes(row.id));
+      return warning ? {...row,blocked:warning.reason} : row;
+    }).map(({name,hash,body,published,blocked}) => ({
+      name,hash,...(blocked && {excluded:blocked}),
+      ...(kind === 'versions' && {startDate:body.startDate,releaseDate:body.releaseDate}),
+      ...(kind === 'components' && {assigneeType:body.assigneeType}),
+      ...(kind === 'forms' && {published}),
+      ...(kind === 'features' && {state:body.state}),
+    })).sort((a,b) => a.name.localeCompare(b.name))];
+  }));
+  return Object.fromEntries(entries);
 }

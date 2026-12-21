@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, ExternalLink, GitCommitHorizontal, GitPullRequest, LoaderCircle, RefreshCw, Save, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, LoaderCircle, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { schemes, standardWatch } from '../src/definition.js';
-import { commitUrl, providers, pullRequestUrl } from '../src/repository.js';
-import { call, openExternal } from './api';
+import { providers } from '../src/repository.js';
+import { call } from './api';
+import { RepositoryLink, SpaceSave } from './SpaceSave';
 import { Changes, settingNames } from './Changes';
 import { Results } from './Detail';
 import { Action, Expiry, FileActions, Isolation, JiraLink, Modal, Notice, Status } from './common';
@@ -60,25 +61,6 @@ export function Sample({ open, close, admin }) {
       <Action className="primary" busy={!!busy} disabled={!plan || (plan.needsStatus && !consent)} onClick={create}>Create sample</Action>
     </div>
   </Modal>;
-}
-
-function RepositoryLink({ space }) {
-  if (!space.linked) return null;
-  const {sync,repository,provider = 'github'} = space;
-  const sha = sync?.repo === repository && (sync.provider || 'github') === provider && sync.sha;
-  return <div><small>{providers[provider]}</small>
-    {sha ? <span className="repository-links">
-      <Action className="link github-link" icon={GitCommitHorizontal}
-        title={repository + ' · ' + sync.branch + ' · ' + sha.slice(0,7)}
-        onClick={() => openExternal(commitUrl(provider,repository,sha))}>
-        View commit <ExternalLink/>
-      </Action>
-      <Action className="link github-link" icon={GitPullRequest} title={'Compare ' + sync.branch + ' with main'}
-        onClick={() => openExternal(pullRequestUrl(provider,repository,sync.branch))}>
-        Open pull request <ExternalLink/>
-      </Action>
-    </span> : <span>{repository}</span>}
-  </div>;
 }
 
 const formLimit = 'Advanced forms deploy as unpublished templates. Jira Surveys and standard Jira forms are excluded.';
@@ -260,10 +242,6 @@ export function Review({ initial, home, update, deleted,duplicate, repositoryVer
       window.removeEventListener('pageshow',refresh);
     };
   }, [busy,modal,space.spaceId,tab]);
-  const save = space.mirror && allowed && !space.step &&
-    <Action className="outline" icon={saved ? Check : Save} busy={busy === 'save'} locked={!!busy} disabled={space.releasing} onClick={() => run('save')}>
-      {saved ? (space.linked ? (space.sync?.committed ? 'Committed' : 'Up to date') : 'Saved') : 'Save'}
-    </Action>;
   return <>
     <Action icon={ArrowLeft} className="back" onClick={home} locked={!!busy}>Spaces</Action>
     <div className="row heading">
@@ -271,7 +249,7 @@ export function Review({ initial, home, update, deleted,duplicate, repositoryVer
       <div className="actions">
         {space.canExtend && <Action className="plain" locked={!!busy} onClick={() => dialog('extend')}>Extend</Action>}
         {allowed && <Action className="plain destructive" locked={!!busy} onClick={() => dialog('end')}>{pair ? 'End demo' : 'Delete'}</Action>}
-        {save}
+        <SpaceSave space={space} saved={saved} busy={busy} run={run}/>
         {!space.step && <JiraLink item={space.key}>Open in Jira</JiraLink>}
         {space.mirror && space.canDeploy && !space.step &&
           <Action className="primary" busy={busy === 'preview'} locked={!!busy} onClick={() => run('preview')}>

@@ -17,25 +17,20 @@ const hints = {
 };
 // GitHub hides a private repository behind 404 until an organization approves a new token.
 const pending = ' If the repository belongs to an organization, an owner may need to approve the token first.';
-const explain = (link, e) => link.auth === 'token' && hints[e.status] ?
+const explain = (link, e) => hints[e.status] ?
   Error(providers[link.provider] + ' · ' + hints[e.status] + (link.provider === 'github' && e.status === 404 ? pending : '')) : e;
 
-// A Jira admin connects one private repository per site. Only Save needs
-// the mirror's source project, to choose its branch and export paths.
-export function gitSync({ app, store, client, now = Date.now }) {
-  const seed = app?.repoId && !app.projectId && { provider:'github', auth:'app',
-    repo:app.repo, repoId:app.repoId, installationId:app.installationId };
+// A Jira admin connects one private repository per site. Save chooses the
+// branch using a mirror's source or the standalone project's own key.
+export function gitSync({ store, client, now = Date.now }) {
   async function lookup() {
-    const link = await store.get(key) ?? seed;
-    if (!link || link.disabled || (link.auth === 'app' && !app)) return null;
-    ensure(link.auth === 'token' || link.installationId === app.installationId,
-      'The GitHub installation changed. Reconnect the repository.');
-    return link;
+    const link = await store.get(key);
+    // Never repurpose a credential from a retired connection type.
+    return link?.auth === 'token' && !link.disabled ? link : null;
   }
   async function open(link) {
-    if (link.auth !== 'token') return client(link);
     const token = await store.secret.get(link.tokenKey);
-    ensure(token, 'The access token is missing. Reconnect the repository.');
+    ensure(typeof token === 'string' && token, 'The access token is missing. Reconnect the repository.');
     return client(link, token);
   }
   async function links() {
@@ -45,15 +40,7 @@ export function gitSync({ app, store, client, now = Date.now }) {
     return [{ provider,auth,repo,connectedAt,tokenExpires }];
   }
   async function connections() {
-    return {
-      links:await links(),
-      app:app ? {
-        authorize:'https://github.com/settings/installations/' + app.installationId,
-        suggested:app.repo,
-        ...await client({provider:'github',auth:'app',installationId:app.installationId, discover:true})
-          .catch(() => ({ error:'GitHub discovery failed. Check the installation or enter the private repository below.' })),
-      } : null,
-    };
+    return {links:await links()};
   }
   async function connect(input) {
     const previous = await store.get(key);
@@ -64,28 +51,20 @@ export function gitSync({ app, store, client, now = Date.now }) {
       ensure(Object.hasOwn(providers,provider), 'Choose Bitbucket or GitHub.');
       const repo = repositoryPath(provider,input.repo);
       ensure(repositoryName.test(repo), provider === 'bitbucket' ? bitbucketPathHint : 'Enter the repository as owner/repository.');
-      const link = { provider, repo, auth:token === undefined ? 'app' : 'token', connectedAt:now() };
-      if (link.auth === 'app') {
-        ensure(provider === 'github' && app, 'Enter an access token for this repository.');
-        link.installationId = app.installationId;
-      } else {
-        const problem = tokenProblem(provider,token);
-        ensure(!problem, problem);
-      }
+      ensure(token !== undefined, 'Enter an access token for this repository.');
+      const problem = tokenProblem(provider,token);
+      ensure(!problem, problem);
+      const link = { provider, repo, auth:'token', connectedAt:now() };
       const remote = await client(link, token).catch(e => { throw explain(link,e); });
-      if (link.auth === 'app') ensure(remote.installationId === app.installationId,
-        'Authorize the repository on the connected GitHub installation.');
       // Validate first, then swap a single record. A failed replacement must
       // never pair the old destination with the new token.
-      if (token) {
-        link.tokenKey = 'repository-token:' + randomUUID();
-        await store.secret.set(link.tokenKey, token);
-      }
+      link.tokenKey = 'repository-token:' + randomUUID();
+      await store.secret.set(link.tokenKey, token);
       try {
         await store.put(key, { ...link, repo:remote.repo, repoId:remote.repoId,
           ...(remote.expires && { tokenExpires:remote.expires }) });
       } catch (error) {
-        if (link.tokenKey) await store.secret.delete(link.tokenKey);
+        await store.secret.delete(link.tokenKey);
         throw error;
       }
     }
@@ -100,9 +79,10 @@ export function gitSync({ app, store, client, now = Date.now }) {
   }
   async function write(link, s, data, persist, inventory) {
     const gh = await open(link);
-    const project = s.source.key.toLowerCase();
+    const projectKey = s.source?.key || s.key;
+    const project = projectKey.toLowerCase();
     const ticket = sourceItem(s.def);
-    const branch = 'scratch/' + (ticket || s.source.key) + '-' + s.uid.slice(0,8);
+    const branch = 'scratch/' + (ticket || projectKey) + '-' + s.uid.slice(0,8);
     if (!s.git) {
       const base = await gh.head('main');
       ensure(base, 'Initialize main before saving a scratch branch.');
@@ -118,13 +98,14 @@ export function gitSync({ app, store, client, now = Date.now }) {
     }
     const head = await gh.head(g.name);
     ensure(head, 'The scratch branch was removed.');
-    const recipe = { version:1, name:s.def.name, ttl:s.def.ttl, mirror:s.source.key };
+    // A standalone recipe must still create a fresh project after the original expires.
+    const recipe = { version:1, name:s.def.name, ttl:s.def.ttl, ...(s.source && {mirror:projectKey}) };
     if (s.def.watch) recipe.watch = s.def.watch;
     if (ticket) recipe.seed = { ...s.def.seed, jql:'key = ' + ticket };
     const files = [['scenarios/' + project + '/' + s.def.name + '.yml', print(recipe)]];
     if (data) {
       const settings = exportSettings(data);
-      for (const category of watching(s.def,s.source.type)) {
+      for (const category of watching(s.def,s.source?.type || data.projectType)) {
         if (category === 'automation' && !inventory) continue;
         const file = (category === 'types' ? 'work-types' : category) + '.yml';
         const value = category === 'automation' ? { rules:inventory.map(({ name,state,components,hash }) => ({name,state,components,hash})) } : settings[file];
@@ -136,7 +117,7 @@ export function gitSync({ app, store, client, now = Date.now }) {
     const changed = (await batches(files, async ([path,value]) =>
       await gh.read(head,path) === value ? null : [path,value], 3)).filter(Boolean);
     ensure(head === g.head || !changed.length, 'The branch changed externally. Reconcile its contents before saving.');
-    g.head = changed.length ? await gh.commit(g.name,head,changed,(ticket || s.source.key) + ' Save ' + s.def.name) : head;
+    g.head = changed.length ? await gh.commit(g.name,head,changed,(ticket || projectKey) + ' Save ' + s.def.name) : head;
     await persist();
     return { branch:g.name, repo:gh.repo, provider:link.provider, sha:g.head, committed:!!changed.length,
       url:commitUrl(link.provider,gh.repo,g.head),

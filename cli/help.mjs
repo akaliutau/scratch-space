@@ -48,7 +48,7 @@ const groups = {
   },
   'Save and deploy': {
     save: { args: '<key>', summary: 'Save and commit to the connected repository', change: true,
-      about: 'Saves the definition and a configuration summary in ScratchSpace. With a site repository connected, Save selects this mirror’s branch, commits changed files and prints the commit link.' },
+      about: 'Saves the definition and current settings of a new Kanban project or a mirror. With a site repository connected, Save commits changed files on the space’s branch and prints the commit link.' },
     deploy: { args: '<key>', summary: 'Preview, then deploy changes to the source',
       about: 'Without --yes it prints a preview and a plan ID. Repeat the command with that --plan and --yes to deploy exactly that preview to the project the copy was made from.',
       options: [['--only=<keys>', 'Only these changes, e.g. workflows,components/123'],

@@ -18,7 +18,7 @@ async function setup({connected=false,saveFirst=false} = {}) {
   let head = 'base';
   const calls = [];
   const gh = {
-    repoId:23,repo:'team/config',installationId:2,
+    repoId:23,repo:'team/config',
     head:async branch => branch === 'main' ? 'base' : head,
     read:async (sha,file) => files.get(file) ?? null,
     branch:async name => calls.push(['branch',name]),
@@ -31,11 +31,10 @@ async function setup({connected=false,saveFirst=false} = {}) {
       return head;
     },
   };
-  const git = connected && gitSync({store,app:{installationId:2}, client:async options =>
-    options.discover ? {repositories:[gh.repo]} : gh});
+  const git = connected && gitSync({store,client:async () => gh});
   const {run} = spaces({ ...site, store, git });
   if (git) {
-    const result = await run('connect',{repo:gh.repo});
+    const result = await run('connect',{provider:'github',repo:gh.repo,token:'github_pat_' + 't'.repeat(40)});
     assert.equal(result.links[0].repo,gh.repo);
   }
   const plan = await run('plan',{definition});
@@ -311,7 +310,7 @@ test('preview, local YAML, Git and selective deployment reflect resources create
   await call('destroy');
   assert.equal((await run('snapshot',{name:row.name})).yaml,yaml);
   await run('unsave',{name:row.name});
-  await assert.rejects(run('snapshot',{name:row.name}),/Save this mirror/);
+  await assert.rejects(run('snapshot',{name:row.name}),/Save this space/);
 });
 
 test('a lost project resource response is verified on resume instead of creating a duplicate', async () => {

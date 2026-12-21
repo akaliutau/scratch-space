@@ -35,7 +35,7 @@ button {
 }
 button:disabled { cursor: default }
 button:disabled:not([data-locked]) { opacity: .55 }
-button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
   outline: 2px solid var(--focus); outline-offset: 2px;
 }
 .lucide { width: 17px; height: 17px; flex: none; stroke-width: 1.85 }
@@ -215,6 +215,7 @@ label.search input { border: 0; padding: 4px }
 .steps li { display: flex; align-items: flex-start; gap: 11px; margin-top: 14px }
 .steps svg { color: var(--blue); margin-top: 2px }
 .facts { flex-wrap: wrap; gap: 22px 6%; margin: -5px 0 24px; font-size: 14px }
+.facts:has(> :nth-child(6)) { column-gap: 4% }
 .facts > div { display: grid; gap: 4px }
 .watch-options { display: grid; gap: 14px; margin: 18px 0 }
 .watch-options label { cursor: pointer; gap: 10px }
@@ -257,6 +258,13 @@ dialog .copy { height: 185px }
 dialog .form { padding: 12px 0 0; gap: 16px }
 dialog .form .link { padding-left: 0 }
 dialog .result { overflow-wrap: anywhere }
+dialog .token-field { display: grid; gap: 6px }
+dialog .token-settings {
+  display: inline-flex; align-items: center; gap: 5px; justify-self: start;
+  color: var(--blue); font-size: 13px; font-weight: 550;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+dialog .token-settings .lucide { width: 13px; height: 13px }
 @media (max-width: 960px) {
   .shortcuts { gap: 10px; grid-template-columns: repeat(2, 1fr) }
   .shortcut { padding: 15px; gap: 9px }
@@ -303,7 +311,7 @@ dialog .result { overflow-wrap: anywhere }
   nav { gap: 12px }
   .report-nav { flex-wrap: wrap; gap: 3px; font-size: 13px }
   .report-nav .plain { padding-inline: 0 }
-  .fields { grid-template-columns: 1fr }
+  .fields, dialog .fields.even { grid-template-columns: minmax(0, 1fr) }
   .demo, .form { padding: 15px }
 }
 .deploy-options { margin-bottom: 16px; border-block: 1px solid var(--line); max-height: min(48vh, 378px); overflow-y: auto }

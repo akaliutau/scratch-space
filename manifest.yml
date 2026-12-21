@@ -36,7 +36,8 @@ modules:
         For a managed copy with a step, call space-apply with only spaceId and key until ready.
         Prefer space-change for the scratch-only Code Review switch. Use space-exercise
         to inspect seeded items or test the workflow. Use space-compare for live differences.
-        For workflow changes ask before applying, testing or saving. Save also commits to the
+        Ask before applying, testing or saving. For a ready standalone Kanban project or mirror,
+        use space-review with operation save. Save also commits to the
         Bitbucket or GitHub repository a Jira admin connected, and returns the commit URL. Use the spaceId
         and key returned by ScratchSpace. Preview deployment with space-workflow operation deployPlan. Only after explicit user
         confirmation of the original project and changed settings, call space-deploy
@@ -223,16 +224,16 @@ modules:
       name: Work on an isolated workflow
       function: review
       actionVerb: UPDATE
-      description: Resume provisioning, change or test a workflow and save changes.
+      description: Save a standalone Kanban project or a mirror. Resume setup, change or test an isolated workflow.
       inputs:
         operation:
           title: Operation
-          description: resume, change, test or save.
+          description: save for a ready space, or resume, change or test for an isolated workflow.
           type: string
           required: true
         spaceId:
           title: Space ID
-          description: ID of the isolated space.
+          description: Space ID from the list. Use the numeric space ID for a standalone Kanban project.
           type: string
           required: true
         key:

@@ -69,15 +69,14 @@ const store = memory();
 // Private repositories in memory, used only in the local Vite preview.
 // Any pasted token of the right kind connects. Nothing leaves this process.
 const repositories = new Map();
-const git = gitSync({store,app:{installationId:45},client:async link => {
-  if (link.discover) return {repositories:['team/config']};
+const git = gitSync({store,client:async link => {
   const repoId = link.provider + ':' + link.repo;
   if (!repositories.has(repoId)) {
     const base = '0'.repeat(40);
     const branches = new Map([['main',base]]);
     const commits = new Map([[base,new Map()]]);
     repositories.set(repoId,{
-      repo:link.repo, repoId, installationId:45,
+      repo:link.repo, repoId,
       head:async branch => branches.get(branch),
       branch:async (name,sha) => { branches.set(name,sha); },
       read:async (sha,path) => commits.get(sha).get(path),
