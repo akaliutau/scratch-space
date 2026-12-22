@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 1200 900" width="1200" height="900" role="img" aria-labelledby="title description">
+  <title id="title">How ScratchSpace works</title>
+  <desc id="description">The Jira app, ScratchSpace Pilot in Rovo, and clients using Atlassian MCP
+    share one Forge service. On the same Jira site, ScratchSpace copies project settings and three Stories
+    from Platform Development into test-space for two hours.
+    Only approved settings can be deployed back. Saving to Bitbucket or GitHub is optional.</desc>
+  <defs>
+    <style>
+      text { font-family: Lato, Arial, sans-serif; fill: #142f55; }
+      .heading { font-size: 32px; font-weight: 800; }
+      .description { font-size: 25px; font-weight: 500; fill: #425a79; }
+      .label { font-size: 20px; font-weight: 800; letter-spacing: 2px; }
+      .route { font-size: 26px; font-weight: 700; }
+      .white { fill: white; }
+      .blue { fill: #0c56c9; }
+      .teal { fill: #006c56; }
+      .edge { fill: none; stroke: #5276aa; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+      .icon { fill: none; stroke: #115fda; stroke-width: 3.8; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+    <linearGradient id="forge" x2="1" y2=".5">
+      <stop stop-color="#082f88"/><stop offset="1" stop-color="#1267e8"/>
+    </linearGradient>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#f8fbff"/><stop offset="1" stop-color="#ecf4ff"/>
+    </linearGradient>
+    <linearGradient id="blueTop" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#0b4fc8"/><stop offset="1" stop-color="#529dff"/>
+    </linearGradient>
+    <linearGradient id="greenTop" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#00705c"/><stop offset="1" stop-color="#38c99e"/>
+    </linearGradient>
+    <pattern id="grid" width="62" height="34" patternUnits="userSpaceOnUse">
+      <path d="M0 17 31 0 62 17 31 34Z" fill="none" stroke="#c3ddff" stroke-width="1.4"/>
+    </pattern>
+    <clipPath id="forgeBox"><rect x="40" y="224" width="738" height="178" rx="26"/></clipPath>
+    <g id="appBrand">
+      <path d="M3 24 20 33 37 24v6L20 39 3 30z" fill="#9bcaff"/>
+      <path d="M3 15 20 24 37 15v6L20 30 3 21z" fill="#cbe4ff"/>
+      <path d="M3 12 20 2 37 12 20 21z" fill="white"/>
+      <path d="m13 12 7-4 7 4-7 4z" fill="#0a419f"/>
+    </g>
+    <!-- Project layers and Story cards use the geometry of ui/Diagram.jsx. -->
+    <path id="tile" d="M-110 -3 -9 -58Q0 -63 9 -58L110 -3Q116 0 110 3L9 58Q0 63 -9 58L-110 3Q-116 0 -110 -3Z"/>
+    <g id="slab">
+      <path d="M-113 0V10Q-113 13 -108 15L-8 69Q0 73 8 69L108 15Q113 13 113 10V0" fill="currentColor"/>
+      <path d="M-113 0V10Q-113 13 -108 15L-8 69Q-4 71 0 71V60Z" fill="#042b61" opacity=".22"/>
+    </g>
+    <g id="stack">
+      <use xlink:href="#tile" y="51" fill="#103762" opacity=".075"/>
+      <use xlink:href="#slab" y="33" opacity=".5"/>
+      <use xlink:href="#tile" y="33" fill="#fff" stroke="currentColor" stroke-width="1.3"/>
+      <use xlink:href="#tile" y="33" fill="currentColor" opacity=".14"/>
+      <use xlink:href="#slab" y="17" opacity=".7"/>
+      <use xlink:href="#tile" y="17" fill="#fff" stroke="currentColor" stroke-width="1.3"/>
+      <use xlink:href="#tile" y="17" fill="currentColor" opacity=".13"/>
+      <use xlink:href="#slab"/>
+    </g>
+    <g id="story">
+      <rect x="0" y="3" width="119" height="33" rx="6" fill="#062b59" opacity=".32"/>
+      <rect width="119" height="33" rx="6" fill="white"/>
+      <path d="M11 8h12v18l-6-4-6 4z" fill="currentColor"/>
+      <path d="M34 13h67M34 21h43" fill="none" stroke="#abc2dd" stroke-width="4.5" stroke-linecap="round"/>
+    </g>
+    <g id="stories" transform="matrix(.67 -.362 .67 .362 -81 -2)">
+      <use xlink:href="#story" color="#1165dc"/>
+      <use xlink:href="#story" y="43" color="#ee902a"/>
+      <use xlink:href="#story" y="86" color="#10966d"/>
+    </g>
+  </defs>
+
+  <rect width="1200" height="900" fill="white"/>
+  <!-- Three clients use the same service. -->
+  <g fill="#f6f9ff" stroke="#ccdbef" stroke-width="2">
+    <rect x="40" y="34" width="356" height="114" rx="22"/>
+    <rect x="422" y="34" width="356" height="114" rx="22"/>
+    <rect x="804" y="34" width="356" height="114" rx="22"/>
+  </g>
+  <g class="icon" transform="translate(72 67)">
+    <rect x="1" y="2" width="49" height="42" rx="6"/>
+    <path d="M1 14H50M16 14V44"/>
+    <circle cx="9" cy="8" r="2" fill="#115fda" stroke="none"/>
+    <path d="M25 24H42M25 33H36"/>
+  </g>
+  <g class="icon" transform="translate(451 65)">
+    <path d="M22 5Q23 25 42 27Q23 29 22 49Q20 29 2 27Q20 25 22 5Z" fill="#deeaff"/>
+    <path d="M44 0v13m-6.5-6.5h13M45 38v10m-5-5h10"/>
+  </g>
+  <g class="icon" transform="translate(834 68)">
+    <rect x="0" y="1" width="52" height="43" rx="6"/>
+    <path d="M11 13 21 22 11 31M28 31h12"/>
+  </g>
+  <g class="heading">
+    <text x="144" y="85">Jira</text>
+    <text x="522" y="85">Rovo</text>
+    <text x="907" y="85">CLI &amp; agents</text>
+  </g>
+  <g class="description">
+    <text x="144" y="119">ScratchSpace app</text>
+    <text x="522" y="119">ScratchSpace Pilot</text>
+    <text x="907" y="119">via Atlassian MCP</text>
+  </g>
+  <path class="edge" d="M218 149V167Q218 182 233 182H967Q982 182 982 167V149M600 149V182M409 182V211"/>
+  <circle cx="409" cy="182" r="6.5" fill="#5276aa"/>
+  <path d="M397 205h24l-12 18z" fill="#5276aa"/>
+
+  <!-- Forge keeps the setup. A repository connection is optional. -->
+  <rect x="40" y="224" width="738" height="178" rx="26" fill="url(#forge)"/>
+  <g clip-path="url(#forgeBox)" opacity=".17">
+    <path d="M456 224H778V402H739Z" fill="url(#grid)"/>
+  </g>
+  <use xlink:href="#appBrand" transform="translate(75 252) scale(1.72)"/>
+  <text class="white" font-size="46" font-weight="800" x="164" y="303">ScratchSpace</text>
+  <text class="white" font-size="29" font-weight="500" x="466" y="302">on Atlassian Forge</text>
+  <path d="M78 332H740" stroke="#8ebfff" opacity=".55" stroke-width="1.5"/>
+  <g font-size="25" font-weight="600" text-anchor="middle">
+    <text class="white" x="171" y="375">Access checks</text>
+    <text class="white" x="404" y="375">YAML definitions</text>
+    <text class="white" x="638" y="375">Hourly cleanup</text>
+  </g>
+  <g fill="#b9d9ff"><circle cx="289" cy="366" r="3.8"/><circle cx="517" cy="366" r="3.8"/></g>
+  <path class="edge" stroke-dasharray="7 10" d="M781 314H875"/>
+  <path d="M871 303v22l17-11z" fill="#5276aa"/>
+  <text x="833" y="293" text-anchor="middle" font-size="23" font-weight="700">Save</text>
+  <rect x="890" y="224" width="270" height="178" rx="26" fill="#faf9ff" stroke="#d7d3ef" stroke-width="2"/>
+  <g transform="translate(1003 248)" fill="none" stroke="#6b51bb" stroke-width="4">
+    <circle cx="7" cy="6" r="6"/><circle cx="7" cy="43" r="6"/><circle cx="39" cy="6" r="6"/>
+    <path d="M7 12V37M39 12C39 36 7 19 7 37"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="1025" y="335" font-size="25" font-weight="800">Optional Git history</text>
+    <text x="1025" y="370" class="description">Bitbucket or GitHub</text>
+  </g>
+
+  <!-- The two projects are on the same Jira site. -->
+  <path class="edge" d="M409 403V466"/>
+  <path d="M397 460h24l-12 18z" fill="#5276aa"/>
+  <text class="description" x="431" y="448">Jira API</text>
+  <rect x="40" y="480" width="1120" height="382" rx="28" fill="url(#paper)" stroke="#bfd3f1" stroke-width="2.5"/>
+  <rect x="827" y="459" width="289" height="42" rx="21" fill="#e0ecff"/>
+  <text x="972" y="487" text-anchor="middle" class="label blue">SAME JIRA CLOUD SITE</text>
+  <g text-anchor="middle">
+    <text x="258" y="541" class="label blue">SOURCE PROJECT</text>
+    <text x="258" y="584" class="heading">Platform Development</text>
+    <text x="940" y="541" class="label teal">TEMPORARY COPY</text>
+    <text x="900" y="584" class="heading">test-space</text>
+  </g>
+  <g transform="translate(988 551)">
+    <rect width="89" height="42" rx="21" fill="#d4f4e9"/>
+    <circle fill="none" stroke="#006c56" stroke-width="2.6" cx="23" cy="21" r="11"/>
+    <path d="M23 14V21L28 24" fill="none" stroke="#006c56" stroke-width="2.5" stroke-linecap="round"/>
+    <text class="teal" x="43" y="29" font-size="23" font-weight="800">2h</text>
+  </g>
+  <g transform="translate(258 691) scale(1.25)">
+    <use xlink:href="#stack" color="#0952c9"/>
+    <use xlink:href="#tile" fill="url(#blueTop)"/>
+    <use xlink:href="#stories"/>
+  </g>
+  <g transform="translate(940 691) scale(1.25)">
+    <use xlink:href="#stack" color="#01775f"/>
+    <use xlink:href="#tile" fill="url(#greenTop)"/>
+    <use xlink:href="#stories"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="600" y="639" class="route blue">Copy settings + 3 Stories</text>
+    <path d="M424 668H763" stroke="#1868e4" stroke-width="5" stroke-linecap="round"/>
+    <path d="M755 655v26l22-13z" fill="#1868e4"/>
+    <path d="M775 732H440" stroke="#098064" stroke-width="4.5" stroke-dasharray="10 10" stroke-linecap="round"/>
+    <path d="M446 719v26l-22-13z" fill="#098064"/>
+    <text x="600" y="775" class="route teal">Deploy approved settings</text>
+    <text x="600" y="807" class="description">Test items stay in the copy</text>
+  </g>
+
+</svg>
