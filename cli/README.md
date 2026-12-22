@@ -30,12 +30,12 @@ Next  scratchspace deploy SXAB12CD --only=workflows --plan=4f1c… --yes
 
 - Node.js 22 or later.
 - ScratchSpace installed on your Jira Cloud site.
-- A site admin has exposed the app's tools: **admin.atlassian.com → Apps →
-  Sites → your site → Connected apps → ScratchSpace → Details → Tools →
-  Expose tools to MCP-compatible apps**.
-- You have opened **Jira → Apps → ScratchSpace** once and allowed access.
 
 ## Install and sign in
+
+1. As a site or organization admin, open [Atlassian Administration](https://admin.atlassian.com/) → **Apps → Sites → your site → Connected apps → ScratchSpace → Details**.
+2. Under **Tools**, turn on **Allow MCP-compatible applications to use this app’s tools** and confirm.
+3. Open **Jira → Apps → ScratchSpace** and allow access. Use the same account and site when you sign in below.
 
 ```sh
 npm install -g scratchspace

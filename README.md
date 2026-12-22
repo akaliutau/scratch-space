@@ -6,7 +6,7 @@
 
 ScratchSpace was designed to quickly create a lightweight disposable playgrounds in Atlassian, where one can test new workflows, bot automation, or new Atlassian apps.
 
-[Watch the demo](https://youtu.be/VFBd0FKNuOc) · [Try it locally](#run-locally) · [Use the CLI](#use-the-cli)
+[Watch the demo](https://youtu.be/HLuC6vjUTIU) · [Try it locally](#run-locally) · [Use the CLI](#use-the-cli)
 
 [Install on Jira Cloud](https://developer.atlassian.com/console/install/79073e54-f681-45e7-b8ff-a55af71ca723?signature=AYABeOoe9z1DZX3p%2F6U5gAHWshkAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucB8M8EeHEtPmV54aTJ5e7HiAAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDNFja6gCzyBWtNY5ygIBEIA7Kk9AF%2BpwFXLMqimfsvDBFJzYjsm2N27r%2F80ayoRoCJSz1BRLRwusVSbngUhqMEYDb8xXS1983jsDGiUAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgGLi4QaRCC%2BKnNDJGUarjZOAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMptUhcP5DD3VD%2FYXvAgEQgDvd4kiZKCjKyvRHyMovjDQI2tpTiydGTHQdeVRrc4SG6RRMwyNWtRtiToYSjZI0xRPVC4m54yx5s8MtxAAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAfnjsn9EEnjA%2BEokngv1BXAAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAxXMpi3vDX0cAPhWS4CARCAOxFVpC59dRkL%2FKZdhyXmglUx966UgSvFFde2TksYRktx1Be5iTVoE2%2F17p6xtKJ82rO%2FNl%2F%2BwAwcHOAuAgAAAAAMAAAQAAAAAAAAAAAAAAAAAGB%2BcVh8DuVvSZAO8nVEcHz%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJIP5qk5Lk6j%2B8%2FblvqJRvHqCDY%2BaGcsyuXIqdj4Wt6cCIQnJ%2B6nxXjRSN8%2Fftm6lvQf0m7Hs2uJeK5cn0fpuWJTYI%3D&product=jira)
 
@@ -14,6 +14,15 @@ ScratchSpace was designed to quickly create a lightweight disposable playgrounds
 Built on Atlassian Forge for [Codegeist 2026 · Apps for Software Teams](https://devpost.com/software/scratch-space).
 
 <br clear="right">
+
+## Enable MCP after installation
+
+The CLI and external coding agents need [MCP access](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/)
+on the site where you installed ScratchSpace. They act with your Jira permissions.
+
+1. As a site or organization admin, open [Atlassian Administration](https://admin.atlassian.com/) → **Apps → Sites → your site → Connected apps → ScratchSpace → Details**.
+2. Under **Tools**, turn on **Allow MCP-compatible applications to use this app’s tools** and confirm.
+3. Open **Jira → Apps → ScratchSpace** and allow access with the account you’ll use for the CLI or agent.
 
 ## Try it with three work items
 
@@ -113,18 +122,11 @@ In Rovo, choose **ScratchSpace Pilot**. Replace `PLAT` with your project key.
 > Plan a two-hour mirror of PLAT called test-space. Copy up to three Stories.
 > Show me the plan and wait for my approval. Leave the original project unchanged.
 
-For the CLI or an external coding agent, a site or organization admin must
-[enable the app’s MCP tools](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/)
-on that site. Open [Atlassian Administration](https://admin.atlassian.com/) →
-**Apps → Sites → your site → Connected apps → ScratchSpace → Details → Tools**.
-Allow MCP-compatible apps to use the tools. Open ScratchSpace in Jira once
-and grant access with the account you’ll use.
-
 ### Use the CLI
 
-Install the `scratchspace` package with Node.js 22 or later. Sign in with
-Atlassian in the browser. If you installed your own Forge build, first
-[set the app ID](#install-on-jira-cloud).
+[Enable MCP](#enable-mcp-after-installation) before signing in. If you installed
+your own Forge build, [set the app ID](#install-on-jira-cloud). Use Node.js 22
+or later and sign in to the same Jira site in your browser.
 
 ```sh
 npm install -g scratchspace
@@ -189,7 +191,9 @@ forge deploy --environment development
 forge install --environment development --product Jira --site YOUR-SITE.atlassian.net
 ```
 
-Open **Jira → Apps → ScratchSpace** and allow access. To point the published
+Open **Jira → Apps → ScratchSpace** and allow access. For the CLI or coding
+agents, [enable MCP on this installation](#enable-mcp-after-installation).
+To point the published
 CLI at your registration, replace `YOUR_APP_UUID` below with the UUID at the end
 of `app.id` in `manifest.yml`. Set these variables in your terminal before
 [signing in to the CLI](#use-the-cli).
