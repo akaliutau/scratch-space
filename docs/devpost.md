@@ -19,7 +19,18 @@ ScratchSpace is designed to quickly create and manage lightweight disposable pla
 
 ## How we built it
 
-We built ScratchSpace on Atlassian Forge. When you choose a project, work items and a lifetime, the app records those choices in a reusable YAML definition. Forge uses Jira’s APIs to build the copy and checks hourly for expired projects to clean up. YAML definition is essentially an exhaustive  description of scratch space, similar to Infrastructure-as-a-Code approach.
+We built ScratchSpace on Atlassian Forge. When you choose a project, work items and a lifetime, the app records those choices in a reusable YAML definition. Forge uses Jira’s APIs to build the copy and checks hourly for expired projects to clean up. YAML definition is essentially an exhaustive  description of scratch space, similar to Infrastructure-as-a-Code approach. 
+Here is an example of `test-space.yml`:
+
+```
+version: 1
+name: test-space
+ttl: 2h
+mirror: PLAT
+seed:
+  jql: issuetype = Story
+  limit: 3
+```
 
 ScratchSpace Pilot in Rovo and the scratchspace CLI use the same Forge actions. Through Atlassian MCP, a coding agent can run a test from the terminal while you follow the results in Jira.
 
@@ -27,4 +38,5 @@ ScratchSpace Pilot in Rovo and the scratchspace CLI use the same Forge actions. 
 
 It's the complexity of delicate,  interwoven dependencies within Atlassian resources, of course. ScratchSpace relies on the ability to create deep copies of resources, but this is not always straightforward. For example, two Jira projects can share a single workflow, meaning that editing one could inadvertently change the other. To prevent this, ScratchSpace verifies that workflows are independent before copying any stories. 
 Another challenge is that not every resource can be queried or changed via the API.
+
 
