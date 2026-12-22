@@ -9,49 +9,22 @@ ScratchSpace is Lightweight Disposable Spaces for Atlassian
 
 ## Inspiration
 
-Software development is a race against time. But nobody cancelled the quality control, and neither people nor AI agents are immune to making mistakes. ScratchSpace was designed to quickly create a lightweight disposable playgrounds in Atlassian, where one can test new workflows, bot automation, or new Atlassian apps.
+Software development is a race against time. But nobody cancelled the quality control, and neither people nor AI agents are immune to making mistakes. Can a bot skip code review and move a story straight to Done? How can you quickly test your actual Jira workflow without risking the backlog, and what will break if you change a workflow? Corrupting records or settings can have serious consequences. 
 
-That’s why we built ScratchSpace. It gives us a place to test with the workflows, settings and work items we already use in Jira.
+ScratchSpace gives a place to test those safely.
 
 ## What it does
 
-In our demo, a temporary copy of **Platform Development** with those three work items is ready in about **20 seconds**.
-
-To use the CLI or a coding agent after installation, open [Atlassian Administration](https://admin.atlassian.com/) as a site admin. Go to **Apps → Sites → your site → Connected apps → ScratchSpace → Details**. Under **Tools**, turn on **Allow MCP-compatible applications to use this app’s tools** and confirm.
-
-1. Open **Jira → Apps → ScratchSpace**, allow access and select **Create space**.
-2. Name it `test-space`, set a lifetime of `2h` and choose **Mirror a Jira project**.
-3. Select a company-managed project. Choose **Copy from a JQL query**, enter `issuetype = Story` and set **Item limit** to `3`.
-4. Review the plan and select **Create space**. When it’s ready, choose **Open in Jira**.
-
-The copy has its own project key. Point your bot at that key and run it. Back in ScratchSpace, **Refresh** shows what happened to each work item. **Changes** shows how the project settings differ from the original.
-
-## Keep the setup
-
-Select **Save**. Next time, open **Definitions → Use definition** and give the new space a name. Share the YAML file with a teammate so they can run the same test.
-
-For version history, a Jira admin can connect a private Bitbucket or GitHub repository. Each space gets its own branch.
+ScratchSpace is designed to quickly create and manage lightweight disposable playgrounds in Atlassian, where one can test new workflows, bot automation, or new Atlassian apps. One can set up and manage these spaces in three different ways: manually via UI, using Rovo + MCP and using our companion ScratchSpace CLI alongside the standard Forge CLI for terminal-based automation and massive parallel testing.
 
 ## How we built it
 
-We built ScratchSpace on **Atlassian Forge**. When you choose a project, work items and a lifetime, the app records those choices in a reusable YAML definition. Forge uses Jira’s APIs to build the copy and checks hourly for expired projects to clean up.
+We built ScratchSpace on Atlassian Forge. When you choose a project, work items and a lifetime, the app records those choices in a reusable YAML definition. Forge uses Jira’s APIs to build the copy and checks hourly for expired projects to clean up. YAML definition is essentially an exhaustive  description of scratch space, similar to Infrastructure-as-a-Code approach.
 
-**ScratchSpace Pilot** in Rovo and the `scratchspace` CLI use the same Forge actions. Through **Atlassian MCP**, a coding agent can run a test from the terminal while you follow the results in Jira.
+ScratchSpace Pilot in Rovo and the scratchspace CLI use the same Forge actions. Through Atlassian MCP, a coding agent can run a test from the terminal while you follow the results in Jira.
 
 ## The hardest part
 
-Two Jira projects can share a workflow. Add a review step to one, and you could change how both teams work.
+It's the complexity of delicate,  interwoven dependencies within Atlassian resources, of course. ScratchSpace relies on the ability to create deep copies of resources, but this is not always straightforward. For example, two Jira projects can share a single workflow, meaning that editing one could inadvertently change the other. To prevent this, ScratchSpace verifies that workflows are independent before copying any stories. 
+Another challenge is that not every resource can be queried or changed via the API.
 
-To make a deep copy, we had to trace each workflow to the screens it opens when a Story changes status. ScratchSpace copies both and verifies that the new project has its own workflows before adding the first Story. Site-wide statuses and fields stay shared.
-
-Jira’s APIs also limit what apps can read or recreate. For example, ScratchSpace can copy an Advanced form template but can’t recreate a Jira survey. It flags these gaps so you know what your test covers.
-
-## What we’re proud of
-
-You can compare the copy with the original, select the settings that worked and approve them for deployment. The test work items stay in the copy.
-
-## What’s next
-
-We’d like to run the same test against several workflow changes and show the results side by side.
-
-**The project is disposable. The test is repeatable.**
