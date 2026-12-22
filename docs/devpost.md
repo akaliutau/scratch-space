@@ -39,4 +39,10 @@ ScratchSpace Pilot in Rovo and the scratchspace CLI use the same Forge actions. 
 It's the complexity of delicate,  interwoven dependencies within Atlassian resources, of course. ScratchSpace relies on the ability to create deep copies of resources, but this is not always straightforward. For example, two Jira projects can share a single workflow, meaning that editing one could inadvertently change the other. To prevent this, ScratchSpace verifies that workflows are independent before copying any stories. 
 Another challenge is that not every resource can be queried or changed via the API.
 
+## Vision
 
+**Testing a Jira change should be as routine as testing code.**
+
+In our demo, it takes about **20 seconds** to copy a team’s workflow and three Stories. Before rolling out a new review rule, we can verify that a bot can’t skip Code Review and that a reviewed Story can still reach Done.
+
+Developers and AI agents can run tests in parallel without waiting for a shared test project. The team can inspect the results in Jira, deploy only the settings they approve and reuse the saved setup before the next release.
